@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+<defs><marker id="vaws-arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker><marker id="vaws-triangle" markerWidth="8" markerHeight="10" refX="7" refY="5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M 0 0 L 8 5 L 0 10 z" fill="context-stroke"/></marker><marker id="vaws-stealth" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 L 3 5 z" fill="context-stroke"/></marker><marker id="vaws-diamond" markerWidth="12" markerHeight="8" refX="11" refY="4" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M 0 4 L 5.5 0 L 11 4 L 5.5 8 z" fill="context-stroke"/></marker><marker id="vaws-oval" markerWidth="7" markerHeight="7" refX="3.5" refY="3.5" orient="auto" markerUnits="strokeWidth"><circle cx="3.5" cy="3.5" r="2.5" fill="context-stroke"/></marker></defs>
+<rect x="0" y="0" width="720" height="420" fill="#FFFFFF"/>
+<g transform="translate(0 0)">
+<rect x="0" y="0" width="720" height="420" fill="none" stroke="#1E1E1E" stroke-width="1" stroke-opacity="1"/>
+<rect x="24" y="24" width="672" height="372" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="36" y="68" width="216" height="79" fill="#2563EB" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="252" y="68" width="216" height="79" fill="#2563EB" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="468" y="68" width="216" height="79" fill="#2563EB" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="36" y="147" width="216" height="79" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="252" y="147" width="216" height="79" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="468" y="147" width="216" height="79" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="36" y="226" width="216" height="79" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="252" y="226" width="216" height="79" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="468" y="226" width="216" height="79" fill="#FFFFFF" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="36" y="305" width="216" height="79" fill="#F8FAFC" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="252" y="305" width="216" height="79" fill="#F8FAFC" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<rect x="468" y="305" width="216" height="79" fill="#F8FAFC" fill-opacity="1" stroke="#94A3B8" stroke-width="1" stroke-opacity="1"/>
+<defs><clipPath id="vaws-text-clip-1b1b24120bec699" clipPathUnits="userSpaceOnUse"><rect x="36" y="36" width="144" height="20"/></clipPath></defs>
+<text x="36" y="44.333" fill="#172033" font-family="Nunito" font-size="8.333" text-anchor="start" clip-path="url(#vaws-text-clip-1b1b24120bec699)"><tspan x="36" y="44.333">Service</tspan><tspan x="36" dy="10">Inventory</tspan></text>
+<defs><clipPath id="vaws-text-clip-d34b2f3f7c70ab8f" clipPathUnits="userSpaceOnUse"><rect x="40" y="70" width="208" height="75"/></clipPath></defs>
+<text x="40" y="114.7" fill="#FFFFFF" font-family="Cascadia Code" font-size="18" text-anchor="start" clip-path="url(#vaws-text-clip-d34b2f3f7c70ab8f)"><tspan x="40" y="114.7">Service</tspan></text>
+<defs><clipPath id="vaws-text-clip-21461f8de630cd23" clipPathUnits="userSpaceOnUse"><rect x="256" y="70" width="208" height="75"/></clipPath></defs>
+<text x="256" y="114.7" fill="#FFFFFF" font-family="Cascadia Code" font-size="18" text-anchor="start" clip-path="url(#vaws-text-clip-21461f8de630cd23)"><tspan x="256" y="114.7">Role</tspan></text>
+<defs><clipPath id="vaws-text-clip-f4514dc5d6779698" clipPathUnits="userSpaceOnUse"><rect x="472" y="70" width="208" height="75"/></clipPath></defs>
+<text x="680" y="114.7" fill="#FFFFFF" font-family="Cascadia Code" font-size="18" text-anchor="end" clip-path="url(#vaws-text-clip-f4514dc5d6779698)"><tspan x="680" y="114.7">Port</tspan></text>
+<defs><clipPath id="vaws-text-clip-e92fa23f64c0b21" clipPathUnits="userSpaceOnUse"><rect x="40" y="149" width="208" height="75"/></clipPath></defs>
+<text x="40" y="192.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="start" clip-path="url(#vaws-text-clip-e92fa23f64c0b21)"><tspan x="40" y="192.9">API</tspan></text>
+<defs><clipPath id="vaws-text-clip-18d42f8a6ef7850f" clipPathUnits="userSpaceOnUse"><rect x="256" y="149" width="208" height="75"/></clipPath></defs>
+<text x="256" y="192.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="start" clip-path="url(#vaws-text-clip-18d42f8a6ef7850f)"><tspan x="256" y="192.9">Backend</tspan></text>
+<defs><clipPath id="vaws-text-clip-65e48c8c5bebec1a" clipPathUnits="userSpaceOnUse"><rect x="472" y="149" width="208" height="75"/></clipPath></defs>
+<text x="680" y="192.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="end" clip-path="url(#vaws-text-clip-65e48c8c5bebec1a)"><tspan x="680" y="192.9">8080</tspan></text>
+<defs><clipPath id="vaws-text-clip-522c1e2581f2bdb2" clipPathUnits="userSpaceOnUse"><rect x="40" y="228" width="208" height="75"/></clipPath></defs>
+<text x="40" y="271.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="start" clip-path="url(#vaws-text-clip-522c1e2581f2bdb2)"><tspan x="40" y="271.9">DB</tspan></text>
+<defs><clipPath id="vaws-text-clip-9c5758cea91231aa" clipPathUnits="userSpaceOnUse"><rect x="256" y="228" width="208" height="75"/></clipPath></defs>
+<text x="256" y="271.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="start" clip-path="url(#vaws-text-clip-9c5758cea91231aa)"><tspan x="256" y="271.9">Database</tspan></text>
+<defs><clipPath id="vaws-text-clip-99aa4de975e2db7f" clipPathUnits="userSpaceOnUse"><rect x="472" y="228" width="208" height="75"/></clipPath></defs>
+<text x="680" y="271.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="end" clip-path="url(#vaws-text-clip-99aa4de975e2db7f)"><tspan x="680" y="271.9">5432</tspan></text>
+<defs><clipPath id="vaws-text-clip-5627657d079dc163" clipPathUnits="userSpaceOnUse"><rect x="40" y="307" width="208" height="75"/></clipPath></defs>
+<text x="40" y="350.9" fill="#7C3AED" font-family="Helvetica" font-size="16" text-anchor="start" clip-path="url(#vaws-text-clip-5627657d079dc163)"><tspan x="40" y="350.9">Worker</tspan></text>
+<defs><clipPath id="vaws-text-clip-3acf8e0fdebb6845" clipPathUnits="userSpaceOnUse"><rect x="256" y="307" width="208" height="75"/></clipPath></defs>
+<text x="256" y="350.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="start" clip-path="url(#vaws-text-clip-3acf8e0fdebb6845)"><tspan x="256" y="350.9">Background jobs</tspan></text>
+<defs><clipPath id="vaws-text-clip-aa2571bf4c60a184" clipPathUnits="userSpaceOnUse"><rect x="472" y="307" width="208" height="75"/></clipPath></defs>
+<text x="680" y="350.9" fill="#172033" font-family="Nunito" font-size="16" text-anchor="end" clip-path="url(#vaws-text-clip-aa2571bf4c60a184)"><tspan x="680" y="350.9">9000</tspan></text>
+</g>
+</svg>

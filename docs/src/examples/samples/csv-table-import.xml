@@ -1,0 +1,7 @@
+<vaws version="1">
+  <frames>
+    <frame id="catalog" width="720" height="420">
+      <table id="service-table" src="table-imports.csv" title="Imported services" />
+    </frame>
+  </frames>
+</vaws>

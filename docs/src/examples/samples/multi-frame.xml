@@ -1,0 +1,10 @@
+<vaws version="1">
+  <frames gap="32">
+    <frame id="overview" width="640" height="360">
+      <rectangle id="client" title="Client" />
+    </frame>
+    <frame id="detail-view" width="640" height="360">
+      <rectangle id="service" title="Service" />
+    </frame>
+  </frames>
+</vaws>

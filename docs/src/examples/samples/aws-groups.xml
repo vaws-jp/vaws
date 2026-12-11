@@ -1,0 +1,22 @@
+<vaws version="1">
+  <frames>
+    <frame id="aws" width="880" height="560">
+      <aws-cloud id="cloud" title="AWS Cloud">
+        <region id="region" title="us-east-1">
+          <vpc id="vpc" title="Production VPC">
+            <row>
+              <public-subnet id="public" title="Public Subnet">
+                <item id="1179" name="dns" />
+                <item id="1182" name="load-balancer" />
+              </public-subnet>
+              <private-subnet id="private" title="Private Subnet">
+                <item id="13" name="lambda" />
+                <item id="112" name="database" />
+              </private-subnet>
+            </row>
+          </vpc>
+        </region>
+      </aws-cloud>
+    </frame>
+  </frames>
+</vaws>

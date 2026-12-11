@@ -1,0 +1,9 @@
+<vaws version="1">
+  <frames>
+    <frame id="aws-services" width="640" height="360" layout="horizontal" gap="24">
+      <item id="1179" name="dns" />
+      <item id="13" name="lambda" />
+      <item id="112" name="database" />
+    </frame>
+  </frames>
+</vaws>

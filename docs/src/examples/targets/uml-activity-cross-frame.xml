@@ -1,0 +1,57 @@
+<vaws version="1">
+  <data></data>
+
+  <frames gap="64">
+    <frame id="overview"
+           title="ATM Customer Session"
+           version="target-2026.07"
+           width="720" height="480"
+           class="pa-3">
+      <uml id="atm-flow">
+        <activity-diagram direction="right" theme="vaws" lanes="horizontal">
+          <partition id="customer" title="Customer">
+            <action id="insert-card" title="Insert card" tone="primary" />
+          </partition>
+
+          <partition id="atm" title="ATM">
+            <action id="read-card" title="Read card" />
+            <action id="request-auth" title="Request authorization" tone="primary" />
+          </partition>
+
+          <control-flow src="insert-card" dst="read-card" />
+          <control-flow src="read-card" dst="request-auth" />
+        </activity-diagram>
+      </uml>
+
+      <connection src="atm-flow/request-auth"
+          dst="bank-detail.bank-auth/reserve-funds"
+                  src-side="bottom"
+                  dst-side="bottom"
+                  src-frame-side="bottom"
+                  dst-frame-side="bottom"
+                  color="#04b79f" />
+    </frame>
+
+    <frame id="bank-detail"
+           title="Bank Authorization"
+           version="target-2026.07"
+           width="720" height="480"
+           class="pa-3">
+      <uml id="bank-auth">
+        <activity-diagram direction="right" theme="vaws" lanes="horizontal">
+          <partition id="bank" title="Bank">
+            <action id="validate-account" title="Validate account" tone="primary" />
+            <action id="approve-request" title="Approve request" tone="primary" />
+          </partition>
+
+          <partition id="ledger" title="Ledger">
+            <action id="reserve-funds" title="Reserve funds" />
+          </partition>
+
+          <control-flow src="validate-account" dst="reserve-funds" />
+          <control-flow src="reserve-funds" dst="approve-request" />
+        </activity-diagram>
+      </uml>
+    </frame>
+  </frames>
+</vaws>

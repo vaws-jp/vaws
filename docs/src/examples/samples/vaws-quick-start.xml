@@ -1,0 +1,14 @@
+<vaws version="1">
+  <data />
+  <frames>
+    <frame id="overview" width="960" height="540" layout="horizontal" gap="24">
+      <rectangle id="client" title="Client" />
+      <rectangle id="api" title="Public API" />
+      <rectangle id="database" title="Database" />
+      <connections>
+        <connection src="client" dst="api" kind="traffic" />
+        <connection src="api" dst="database" />
+      </connections>
+    </frame>
+  </frames>
+</vaws>

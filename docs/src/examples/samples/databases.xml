@@ -1,0 +1,12 @@
+<vaws version="1">
+  <data>
+    <database-schema id="application-schema" src="databases.sql"
+                     format="sql" dialect="postgresql" />
+  </data>
+
+  <frames>
+    <frame id="database" width="960" height="540" class="pa-2">
+      <database data="application-schema" title="Application Schema" />
+    </frame>
+  </frames>
+</vaws>
