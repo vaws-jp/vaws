@@ -46,4 +46,3 @@ JSON logs. `VAWS_LOG_OUTPUT` can be `stderr`, `stdout`, or a file path.
 
 See the [XML DSL specification](docs/src/spec/overview.md) and
 [examples](docs/src/examples/index.md).
-Features not yet implemented are listed in [`PORTING_STATUS.md`](PORTING_STATUS.md).

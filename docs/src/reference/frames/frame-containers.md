@@ -34,7 +34,6 @@ connector paths and labels, and page links. The same `row-gap` supplies the
 inward normal inset for safe page-link terminals on every side; zero retains
 the outer edge. Tags support per-row left/center/right alignment plus explicit
 entry breaks. See the
-[frame metadata example](../../examples/frame-metadata.md) and the
 [attribute table](attributes.md#border-attributes).
 
 ## Generic Leaf Box

@@ -118,9 +118,7 @@ resolved safe side, the drawable terminal uses this metadata `row-gap` as its
 inward normal inset; a zero value retains the outer logical edge. The
 `to <...>` / `from <...>` label is positioned from that final terminal.
 SVG and PPTX display the page-owned band; Markdown inherits it through the
-embedded SVG. See the
-[frame metadata example](../examples/frame-metadata.md) for top, bottom,
-left/right/center alignment, explicit row breaks, and auto or fixed widths.
+embedded SVG.
 
 ## Container
 

@@ -108,5 +108,4 @@ filesystem. Inline rows cannot be combined with `data` or `src`. Both
 `vaws validate` and `vaws render` resolve CLI imports relative to the
 input `.xml` file.
 
-See the [table example](../examples/tables.md) and [import example](../examples/table-imports.md)
-for complete documents.
+See the [table example](../examples/tables.md) for a complete document.
