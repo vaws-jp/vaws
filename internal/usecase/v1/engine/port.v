@@ -62,7 +62,7 @@ fn port_draw_op(ctx entity.LayoutContext, side string, default_anchor f64) !enti
 		})
 		text_color: if ctx.theme == 'dark' { '#F2F4F7' } else { '#101828' }
 		font_size:  dimension(port.attr('font-size'), config.default_port_font_size, 'port font size')!
-		radius:     math.min(box.width, box.height) / 2
+		radius:     0
 	}
 }
 

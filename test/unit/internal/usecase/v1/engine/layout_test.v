@@ -21,6 +21,55 @@ fn test_layout_rectangle_in_frame() {
 	assert plans[0].ops[0].height == 312
 }
 
+fn test_vertical_group_spacing_keeps_the_next_tag_outside_previous_group() {
+	doc := engine_for_tests().parse_document('<frame width="240" height="180" padding="0" layout="vertical" gap="8"><generic-group id="first" title="First" height="60"/><generic-group id="second" title="Second" height="60"/></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	groups := plans[0].ops.filter(it.kind == 'group')
+	assert groups.len == 2
+	tag_height := config.default_item_size
+	first_group_bottom := groups[0].y + groups[0].height
+	second_tag_top := groups[1].y - tag_height / 2
+	assert second_tag_top - first_group_bottom == 8
+}
+
+fn test_nested_group_padding_separates_header_tabs() {
+	doc := engine_for_tests().parse_document('<frame width="240" height="240" padding="0"><aws-cloud id="parent" title="Parent" height="160"><ec2-instance-contents id="child" title="Child" height="80"><rectangle id="service" title="Service"/></ec2-instance-contents></aws-cloud></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	groups := plans[0].ops.filter(it.kind == 'group')
+	assert groups.len == 2
+	parent_header_bottom := groups[0].y + config.default_item_size / 2
+	child_header_top := groups[1].y - config.default_item_size / 2
+	assert child_header_top - parent_header_bottom == 6
+}
+
+fn test_vertical_layout_preserves_group_gap_through_row_and_col_wrappers() {
+	doc := engine_for_tests().parse_document('<frame width="300" height="220" padding="0" layout="vertical" gap="16"><row height="80"><col><aws-cloud id="cloud" title="AWS Cloud"><rectangle id="aws-service" title="Service"/></aws-cloud></col></row><row height="80"><col><ec2-instance-contents id="ec2" title="EC2"><rectangle id="ec2-service" title="EC2 Service"/></ec2-instance-contents></col></row></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	groups := plans[0].ops.filter(it.kind == 'group')
+	assert groups.len == 2
+	first_group_bottom := groups[0].y + groups[0].height
+	next_tag_top := groups[1].y - config.default_item_size / 2
+	assert next_tag_top - first_group_bottom == 16
+}
+
 fn test_connection_and_combined_pages() {
 	doc := engine_for_tests().parse_document('<vaws version="1"><frames><frame id="one" width="100" height="80"><rectangle id="a"/><rectangle id="b"/><connections><connection src="a" dst="b" kind="traffic"/></connections></frame><frame id="two" width="120" height="90"/></frames></vaws>') or {
 		assert false, err.msg()

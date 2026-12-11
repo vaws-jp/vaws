@@ -57,3 +57,26 @@ fn test_svg_renders_embedded_service_icon() {
 	assert output.contains('data:image/svg+xml;base64,PHN2Zz4=')
 	assert output.contains('Lambda')
 }
+
+fn test_group_tag_header_border_matches_icon_frame_size() {
+	plan := entity.Plan{
+		width:  240
+		height: 140
+		ops:    [
+			entity.DrawOp{
+				kind:      'group'
+				label:     'Cloud'
+				x:         10
+				y:         20
+				width:     200
+				height:    100
+				stroke:    '#475467'
+				icon_data: 'data:image/svg+xml;base64,PHN2Zz4='
+			},
+		]
+	}
+	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	assert output.contains('d="M 8 4 H 97 L 111 20 L 97 36 H 8 Z"')
+	assert output.contains('<image x="8" y="4" width="32" height="32"')
+	assert output.contains('<text x="44" y="20" dominant-baseline="middle"')
+}

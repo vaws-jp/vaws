@@ -164,7 +164,7 @@ fn frame_content_top(frame entity.Node, padding f64, mut plan entity.Plan) f64 {
 			stroke:     '#CBD5E1'
 			text_color: '#64748B'
 			font_size:  12
-			radius:     3
+			radius:     0
 		}
 		tag_x += tag_width + 4
 	}

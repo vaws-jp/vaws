@@ -1,0 +1,131 @@
+<vaws version="2">
+  <frames>
+    <frame id="layout-and-frames" title="Layout and Frame Border Components" version="1.0" width="1600" height="1180" padding="20" gap="16">
+      <!-- Section 1: Linear Layouts (container, row, col, weight/span, fixed width/height, spacer/blank, shapes, ports) -->
+      <container weight="23" gap="12" class="pa-2">
+        <row gap="16">
+          <col span="4" gap="10">
+            <rectangle id="rect-ports" title="Rectangle + 4-Side Ports" fill="#FFFFFF" stroke="#1D2939" color="#101828" font-size="14">
+              <port id="p-top-labeled" side="top" title="HTTP" anchor="0.35" />
+              <port id="p-top-dot" side="top" anchor="0.75" size="10" />
+              <port id="p-right" side="right" title="API" />
+              <port id="p-bottom" side="bottom" title="DB" />
+              <port id="p-left-1" side="left" title="IN-1" />
+              <port id="p-left-2" side="left" title="IN-2" />
+            </rectangle>
+          </col>
+
+          <col weight="4" gap="10">
+            <container layout="horizontal" gap="12" padding="8">
+              <rectangle id="shape-rect-1" title="Rectangle A" fill="#EFF6FF" stroke="#2563EB" color="#1E40AF" />
+              <rectangle id="shape-rect-2" label="Rectangle B" fill="#F0FDF4" stroke="#16A34A" color="#166534" />
+              <leaf id="shape-custom-leaf" name="Custom Leaf" fill="#FEF3C7" stroke="#D97706" color="#92400E" />
+            </container>
+            <row gap="10">
+              <rectangle id="fixed-box" title="Fixed 140px" width="140" fill="#FFFFFF" stroke="#475467" />
+              <spacer />
+              <rectangle id="flex-box-1" title="Weight 2" weight="2" fill="#FFFFFF" stroke="#475467" />
+              <blank />
+              <rectangle id="flex-box-2" title="Weight 3" weight="3" fill="#FFFFFF" stroke="#475467" />
+            </row>
+          </col>
+
+          <col weight="4" gap="10">
+            <custom-group id="fallback-group" title="Custom Group (Fallback Dashed + Custom Fill/Stroke)" fill="#F5F3FF" stroke="#7C3AED" font-size="13" padding="14">
+              <row gap="10">
+                <rectangle id="nested-a" title="Nested Col A" fill="#FFFFFF" stroke="#7C3AED" />
+                <rectangle id="nested-b" title="Nested Col B" fill="#FFFFFF" stroke="#7C3AED" />
+              </row>
+            </custom-group>
+          </col>
+        </row>
+      </container>
+
+      <!-- Section 2: Core AWS Cloud / Account / Region / AZ / VPC / Subnet / Security / Auto Scaling / Item Grids -->
+      <row weight="43" gap="16">
+        <col weight="7">
+          <aws-cloud id="grp-aws-cloud" title="aws-cloud" padding="16" gap="12">
+            <aws-account id="grp-aws-account" title="aws-account" padding="16" gap="12">
+              <region id="grp-region" title="region (dashed)" padding="16" gap="12">
+                <vpc id="grp-vpc" title="vpc" padding="16" gap="12">
+                  <row gap="12">
+                    <availability-zone id="grp-az-a" title="availability-zone A" padding="12" gap="10">
+                      <public-subnet id="grp-public-subnet" title="public-subnet" padding="12">
+                        <security-group id="grp-security-group" title="security-group (item-grid)">
+                          <item id="1179" name="Route53" />
+                          <item id="1182" name="ALB" />
+                        </security-group>
+                      </public-subnet>
+                    </availability-zone>
+
+                    <availability-zone id="grp-az-b" title="availability-zone B" padding="12" gap="10">
+                      <private-subnet id="grp-private-subnet" title="private-subnet" padding="12">
+                        <auto-scaling-group id="grp-asg" title="auto-scaling-group (item-grid)">
+                          <item id="13" name="Lambda" />
+                          <item id="112" name="RDS" />
+                        </auto-scaling-group>
+                      </private-subnet>
+                    </availability-zone>
+                  </row>
+                </vpc>
+              </region>
+            </aws-account>
+          </aws-cloud>
+        </col>
+
+        <col weight="5" gap="12">
+          <aws-cloud-alt id="grp-aws-cloud-alt" title="aws-cloud-alt" padding="16" gap="12">
+            <row gap="12">
+              <corporate-data-center id="grp-corp-dc" title="corporate-data-center" padding="12">
+                <server-contents id="grp-server-contents" title="server-contents (single-col)">
+                  <item id="1179" name="DNS" />
+                  <item id="13" name="Worker" />
+                </server-contents>
+              </corporate-data-center>
+
+              <generic-group id="grp-generic-icon" title="generic-group + icon-id" icon-id="13">
+                <item id="13" name="Func 1" />
+                <spacer />
+                <item id="112" name="Store" />
+              </generic-group>
+            </row>
+          </aws-cloud-alt>
+        </col>
+      </row>
+
+      <!-- Section 3: Remaining AWS Group Border Styles -->
+      <row weight="38" gap="16">
+        <col weight="4" gap="12">
+          <ec2-instance-contents id="grp-ec2-contents" title="ec2-instance-contents" padding="14">
+            <rectangle id="ec2-proc" title="EC2 Process" fill="#FFFFFF" stroke="#E7601B" />
+          </ec2-instance-contents>
+          <spot-fleet id="grp-spot-fleet" title="spot-fleet" padding="14">
+            <rectangle id="spot-node" title="Spot Node" fill="#FFFFFF" stroke="#E7601B" />
+          </spot-fleet>
+        </col>
+
+        <col weight="4" gap="12">
+          <aws-iot-greengrass-deployment id="grp-greengrass-deploy" title="aws-iot-greengrass-deployment" padding="14">
+            <aws-iot-greengrass id="grp-greengrass" title="aws-iot-greengrass" padding="14">
+              <rectangle id="gg-core" title="Greengrass Core" fill="#FFFFFF" stroke="#3F8624" />
+            </aws-iot-greengrass>
+          </aws-iot-greengrass-deployment>
+          <elastic-beanstalk-container id="grp-eb" title="elastic-beanstalk-container" padding="14">
+            <rectangle id="eb-app" title="Beanstalk App" fill="#FFFFFF" stroke="#E7601B" />
+          </elastic-beanstalk-container>
+        </col>
+
+        <col weight="4" gap="12">
+          <aws-step-functions-workflow id="grp-step-functions" title="aws-step-functions-workflow" padding="14">
+            <rectangle id="sfn-state" title="Workflow State" fill="#FFFFFF" stroke="#E7008A" />
+          </aws-step-functions-workflow>
+          <capture id="grp-capture" title="capture (annotation border)" padding="14">
+            <generic-group id="grp-generic-plain" title="generic-group (default)">
+              <item id="13" name="Captured Item" />
+            </generic-group>
+          </capture>
+        </col>
+      </row>
+    </frame>
+  </frames>
+</vaws>

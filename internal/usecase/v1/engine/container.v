@@ -43,20 +43,37 @@ fn container_padding(node entity.Node) !f64 {
 
 fn layout_container_children(context entity.LayoutContext, mut plan entity.Plan) ! {
 	node := context.node
-	header_space := if node.attr('title') != '' {
-		config.default_container_header_height
+	header_inside := group_header_overhang(node, context.catalog)
+	child_overhang := children_top_overhang(node, context.catalog)!
+	top_inset := if header_inside > 0 && child_overhang > 0 {
+		header_inside + child_overhang + 6.0
 	} else {
-		0.0
+		header_inside + context.padding
 	}
 	mut child_context := context
 	child_context.bounds = entity.Bounds{
 		x:      context.bounds.x + context.padding
-		y:      context.bounds.y + context.padding + header_space
+		y:      context.bounds.y + top_inset
 		width:  math.max(0.0, context.bounds.width - context.padding * 2)
-		height: math.max(0.0, context.bounds.height - context.padding * 2 - header_space)
+		height: math.max(0.0, context.bounds.height - top_inset - context.padding)
 	}
 	child_context.padding = 0
 	layout_children(node.children, child_context, mut plan)!
+}
+
+fn children_top_overhang(node entity.Node, catalog entity.AssetCatalog) !f64 {
+	children := visible_layout_children(node.children)
+	if children.len == 0 {
+		return 0
+	}
+	if container_layout(node) in ['horizontal', 'row'] {
+		mut max_overhang := 0.0
+		for child in children {
+			max_overhang = math.max(max_overhang, layout_top_overhang(child, catalog)!)
+		}
+		return max_overhang
+	}
+	return layout_top_overhang(children[0], catalog)!
 }
 
 fn container_layout(node entity.Node) string {
@@ -98,6 +115,6 @@ fn append_group_op(node entity.Node, context entity.LayoutContext, mut plan enti
 		style:     group_style.line_style
 		icon_data: group_icon_data
 		font_size: dimension(node.attr('font-size'), config.default_group_font_size, 'group font size')!
-		radius:    8
+		radius:    0
 	}
 }

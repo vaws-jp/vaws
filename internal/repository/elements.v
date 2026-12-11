@@ -32,6 +32,7 @@ fn write_metadata_tag(mut out strings.Builder, op entity.DrawOp) {
 }
 
 fn write_group(mut out strings.Builder, op entity.DrawOp) {
+	tag_height := config.default_item_size
 	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
 	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}"${dash}/>\n')
 	if op.label != '' {
@@ -42,30 +43,31 @@ fn write_group(mut out strings.Builder, op entity.DrawOp) {
 		}
 		tag_width := math.min(op.width - 16, math.max(80.0, f64(op.label.len) * 7 + icon_space + 12))
 		tag_tip := math.min(op.width - 2, tag_width + 14)
-		out.write_string('<path d="M ${number(op.x)} ${number(op.y)} H ${number(op.x + tag_width)} L ${number(
-			op.x + tag_tip)} ${number(op.y + 14)} L ${number(op.x + tag_width)} ${number(op.y + 28)} H ${number(op.x)} Z" fill="#FFFFFF" stroke="${op.stroke}"${dash}/>\n')
+		tag_top := op.y - tag_height / 2
+		tag_bottom := op.y + tag_height / 2
+		out.write_string('<path d="M ${number(op.x - 2)} ${number(tag_top)} H ${number(op.x +
+			tag_width)} L ${number(op.x + tag_tip)} ${number(op.y)} L ${number(op.x + tag_width)} ${number(tag_bottom)} H ${number(op.x - 2)} Z" fill="#FFFFFF" stroke="${op.stroke}"${dash}/>\n')
 	}
 	if op.icon_data != '' {
-		out.write_string('<image x="${number(op.x - 2)}" y="${number(op.y)}" width="${number(config.default_item_size)}" height="${number(config.default_item_size)}" href="${xml.escape_text(op.icon_data,
+		tag_top := op.y - tag_height / 2
+		out.write_string('<image x="${number(op.x - 2)}" y="${number(tag_top)}" width="${number(tag_height)}" height="${number(tag_height)}" href="${xml.escape_text(op.icon_data,
 			xml.EscapeConfig{})}"/>\n')
 	}
 	if op.label != '' {
 		label_x := if op.icon_data != '' { op.x + 34 } else { op.x + 10 }
 		label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
-		out.write_string('<text x="${number(label_x)}" y="${number(op.y + 22.25)}" fill="${op.stroke}" font-family="Helvetica" font-size="${number(label_font_size)}">${xml.escape_text(op.label,
+		label_y := op.y
+		out.write_string('<text x="${number(label_x)}" y="${number(label_y)}" dominant-baseline="middle" fill="${op.stroke}" font-family="Helvetica" font-size="${number(label_font_size)}">${xml.escape_text(op.label,
 			xml.EscapeConfig{})}</text>\n')
 	}
 }
 
 fn write_port(mut out strings.Builder, op entity.DrawOp) {
-	if op.label == '' {
-		out.write_string('<ellipse cx="${number(op.x + op.width / 2)}" cy="${number(op.y +
-			op.height / 2)}" rx="${number(op.width / 2)}" ry="${number(op.height / 2)}" fill="${op.fill}" stroke="${op.stroke}"/>\n')
-		return
-	}
 	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}"/>\n')
-	out.write_string('<text x="${number(op.x + op.width / 2)}" y="${number(op.y + op.height / 2)}" dominant-baseline="middle" text-anchor="middle" fill="${op.text_color}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label,
-		xml.EscapeConfig{})}</text>\n')
+	if op.label != '' {
+		out.write_string('<text x="${number(op.x + op.width / 2)}" y="${number(op.y + op.height / 2)}" dominant-baseline="middle" text-anchor="middle" fill="${op.text_color}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label,
+			xml.EscapeConfig{})}</text>\n')
+	}
 }
 
 fn write_item(mut out strings.Builder, op entity.DrawOp) {

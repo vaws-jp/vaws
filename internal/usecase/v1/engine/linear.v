@@ -39,8 +39,7 @@ fn visible_layout_children(children []entity.Node) []entity.Node {
 fn layout_linear_children(children []entity.Node, ctx entity.LayoutContext, mut plan entity.Plan) ! {
 	is_horizontal := ctx.layout == 'horizontal' || ctx.layout == 'row'
 	gap_size := if children.len == 1 { 0.0 } else { ctx.gap }
-	weights, fixed_total, flexible_weight_total := measure_layout_children(children, is_horizontal,
-		gap_size)!
+	weights, fixed_total, flexible_weight_total := measure_layout_children(children, ctx)!
 	available := if is_horizontal { ctx.bounds.width } else { ctx.bounds.height }
 	flexible_space := if flexible_weight_total > 0 {
 		math.max(0.0, available - fixed_total)
@@ -68,16 +67,26 @@ fn layout_linear_children(children []entity.Node, ctx entity.LayoutContext, mut 
 		if is_horizontal {
 			cursor_x += child_width + gap_size
 		} else {
-			cursor_y += child_height + gap_size
+			next_header_overhang := if index + 1 < children.len {
+				layout_top_overhang(children[index + 1], ctx.catalog)!
+			} else {
+				0.0
+			}
+			cursor_y += child_height + gap_size + next_header_overhang
 		}
 	}
 }
 
-fn measure_layout_children(children []entity.Node, is_horizontal bool, gap_size f64) !([]f64, f64, f64) {
+fn measure_layout_children(children []entity.Node, ctx entity.LayoutContext) !([]f64, f64, f64) {
+	is_horizontal := ctx.layout == 'horizontal' || ctx.layout == 'row'
+	gap_size := if children.len == 1 { 0.0 } else { ctx.gap }
 	mut fixed_total := gap_size * f64(children.len - 1)
 	mut flexible_weight_total := 0.0
 	mut weights := []f64{}
-	for child in children {
+	for index, child in children {
+		if !is_horizontal && index > 0 {
+			fixed_total += layout_top_overhang(child, ctx.catalog)!
+		}
 		measure := if is_horizontal { child.attr('width') } else { child.attr('height') }
 		if measure == '' {
 			weight_text := if child.attr('weight') != '' {
@@ -101,6 +110,47 @@ fn measure_layout_children(children []entity.Node, is_horizontal bool, gap_size 
 		}
 	}
 	return weights, fixed_total, flexible_weight_total
+}
+
+fn group_header_overhang(node entity.Node, catalog entity.AssetCatalog) f64 {
+	if !is_container_node(node) || node.tag in ['container', 'row', 'col'] {
+		return 0
+	}
+	has_catalog_icon := if style := catalog.group_styles[node.tag] {
+		style.icon_data != ''
+	} else {
+		false
+	}
+	has_service_icon := if icon := catalog.service_icons[node.attr('icon-id')] {
+		icon.data_uri != ''
+	} else {
+		false
+	}
+	if node.attr('title') != '' || has_catalog_icon || has_service_icon {
+		return config.default_item_size / 2
+	}
+	return 0
+}
+
+fn layout_top_overhang(node entity.Node, catalog entity.AssetCatalog) !f64 {
+	own_overhang := group_header_overhang(node, catalog)
+	if own_overhang > 0 || !is_container_node(node) {
+		return own_overhang
+	}
+	children := visible_layout_children(node.children)
+	if children.len == 0 {
+		return 0
+	}
+	mut children_overhang := 0.0
+	if container_layout(node) in ['horizontal', 'row'] {
+		for child in children {
+			children_overhang = math.max(children_overhang, layout_top_overhang(child,
+				catalog)!)
+		}
+	} else {
+		children_overhang = layout_top_overhang(children[0], catalog)!
+	}
+	return math.max(0.0, children_overhang - container_padding(node)!)
 }
 
 fn layout_child_dimensions(child entity.Node, size f64, ctx entity.LayoutContext) !(f64, f64) {

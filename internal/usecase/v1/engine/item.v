@@ -73,10 +73,15 @@ fn layout_item_grid(children []entity.Node, ctx entity.LayoutContext, mut plan e
 		math.min(children.len, math.max(1, int(math.floor(context.bounds.width / minimum_cell_width))))
 	}
 	rows := (children.len + columns - 1) / columns
-	row_height := if single_column {
+	desired_row_height := if single_column {
 		context.item_size + config.default_item_grid_single_row_extra_height
 	} else {
 		math.max(config.default_item_grid_minimum_row_height, context.item_size * config.default_item_grid_row_height_scale)
+	}
+	row_height := if rows > 0 && context.bounds.height > 0 {
+		math.min(desired_row_height, context.bounds.height / f64(rows))
+	} else {
+		desired_row_height
 	}
 	content_height := f64(rows) * row_height
 	start_y := context.bounds.y + math.max(0.0, (context.bounds.height - content_height) / 2)
