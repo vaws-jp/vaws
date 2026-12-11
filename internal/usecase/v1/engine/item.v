@@ -4,10 +4,9 @@ import internal.config
 import internal.entity
 import math
 
-fn layout_item_node(node entity.Node, x f64, y f64, width f64, height f64, theme string,
-	catalog entity.AssetCatalog, mut plan entity.Plan, item_size f64) ! {
+fn layout_item_node(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
 	service_id := node.attr('id')
-	icon := catalog.service_icons[service_id] or {
+	icon := context.catalog.service_icons[service_id] or {
 		entity.ServiceIcon{
 			name: 'Service ${service_id}'
 		}
@@ -20,16 +19,16 @@ fn layout_item_node(node entity.Node, x f64, y f64, width f64, height f64, theme
 		endpoint_alias: if item_id != service_id { item_id } else { '' }
 		label:          label
 		icon_data:      icon.data_uri
-		x:              x
-		y:              y
-		width:          width
-		height:         height
+		x:              context.bounds.x
+		y:              context.bounds.y
+		width:          context.bounds.width
+		height:         context.bounds.height
 		offset_x:       signed_dimension(node.attr('dx'), 'item dx')!
 		offset_y:       signed_dimension(node.attr('dy'), 'item dy')!
-		icon_size:      item_size
+		icon_size:      context.item_size
 		font_size:      dimension(node.attr('font-size'), config.default_item_font_size,
 			'item font size')!
-		text_color:     if theme == 'dark' { '#F2F4F7' } else { '#101828' }
+		text_color:     if context.theme == 'dark' { '#F2F4F7' } else { '#101828' }
 	}
 }
 
@@ -59,35 +58,42 @@ fn uses_item_grid_layout(node entity.Node) bool {
 	return true
 }
 
-fn layout_item_grid(children []entity.Node, x f64, y f64, width f64, height f64, theme string,
-	catalog entity.AssetCatalog, item_size f64, single_column bool, mut plan entity.Plan,
-	depth int) ! {
+fn layout_item_grid(children []entity.Node, ctx entity.LayoutContext, mut plan entity.Plan) ! {
+	context := ctx
+	single_column := context.single_column
 	logger := config.load().logger()
-	if depth > config.max_diagram_nesting_depth {
+	if context.depth > config.max_diagram_nesting_depth {
 		return error('diagram nesting exceeds ${config.max_diagram_nesting_depth} levels')
 	}
-	logger.debug('IUVEILIG0001', 'items=${children.len} single_column=${single_column} width=${width}')
-	minimum_cell_width := math.max(config.default_item_grid_minimum_cell_width, item_size * config.default_item_grid_minimum_cell_scale)
+	logger.debug('IUVEILIG0001', 'items=${children.len} single_column=${single_column} width=${context.bounds.width}')
+	minimum_cell_width := math.max(config.default_item_grid_minimum_cell_width, context.item_size * config.default_item_grid_minimum_cell_scale)
 	columns := if single_column {
 		1
 	} else {
-		math.min(children.len, math.max(1, int(math.floor(width / minimum_cell_width))))
+		math.min(children.len, math.max(1, int(math.floor(context.bounds.width / minimum_cell_width))))
 	}
 	rows := (children.len + columns - 1) / columns
 	row_height := if single_column {
-		item_size + config.default_item_grid_single_row_extra_height
+		context.item_size + config.default_item_grid_single_row_extra_height
 	} else {
-		math.max(config.default_item_grid_minimum_row_height, item_size * config.default_item_grid_row_height_scale)
+		math.max(config.default_item_grid_minimum_row_height, context.item_size * config.default_item_grid_row_height_scale)
 	}
 	content_height := f64(rows) * row_height
-	start_y := y + math.max(0.0, (height - content_height) / 2)
-	column_spacing := width / f64(columns + 1)
+	start_y := context.bounds.y + math.max(0.0, (context.bounds.height - content_height) / 2)
+	column_spacing := context.bounds.width / f64(columns + 1)
 	cell_width := math.min(minimum_cell_width, column_spacing)
 	for index, child in children {
 		column := index % columns
 		row := index / columns
-		cell_x := x + column_spacing * f64(column + 1) - cell_width / 2
-		layout_node(child, cell_x, start_y + f64(row) * row_height, cell_width, row_height,
-			theme, catalog, mut plan, item_size, depth + 1)!
+		cell_x := context.bounds.x + column_spacing * f64(column + 1) - cell_width / 2
+		mut child_context := context
+		child_context.bounds = entity.Bounds{
+			x:      cell_x
+			y:      start_y + f64(row) * row_height
+			width:  cell_width
+			height: row_height
+		}
+		child_context.depth++
+		layout_node(child, child_context, mut plan)!
 	}
 }

@@ -1,35 +1,32 @@
 module engine
 
-import internal.entity
 import internal.config
+import internal.entity
 import math
 
-fn breadth_first_route(start int, goal int, columns int, rows int, blocked []bool) []int {
-	node_count := columns * rows
-	mut previous := []int{len: node_count, init: -2}
-	mut queue := []int{}
-	queue << start
-	previous[start] = -1
+fn breadth_first_route(mut search entity.RouteContext) []int {
+	node_count := search.columns * search.rows
+	search.previous = []int{len: node_count, init: -2}
+	search.queue = [search.start]
+	search.previous[search.start] = -1
 	mut queue_index := 0
-	for queue_index < queue.len {
-		current := queue[queue_index]
+	for queue_index < search.queue.len {
+		current := search.queue[queue_index]
 		queue_index++
-		if current == goal {
+		if current == search.goal {
 			break
 		}
-		enqueue_route_neighbors(current, goal, columns, rows, blocked, mut previous, mut
-			queue)
+		enqueue_route_neighbors(current, mut search)
 	}
-	if previous[goal] == -2 {
+	if search.previous[search.goal] == -2 {
 		return []
 	}
-	return route_cells_from_previous(goal, previous)
+	return route_cells_from_previous(search.goal, search.previous)
 }
 
-fn enqueue_route_neighbors(current int, goal int, columns int, rows int, blocked []bool,
-	mut previous []int, mut queue []int) {
-	x := current % columns
-	y := current / columns
+fn enqueue_route_neighbors(current int, mut search entity.RouteContext) {
+	x := current % search.columns
+	y := current / search.columns
 	for direction in 0 .. 4 {
 		mut next_x := x
 		mut next_y := y
@@ -39,15 +36,15 @@ fn enqueue_route_neighbors(current int, goal int, columns int, rows int, blocked
 			2 { next_x-- }
 			else { next_y-- }
 		}
-		if next_x < 0 || next_x >= columns || next_y < 0 || next_y >= rows {
+		if next_x < 0 || next_x >= search.columns || next_y < 0 || next_y >= search.rows {
 			continue
 		}
-		next := next_y * columns + next_x
-		if previous[next] != -2 || (blocked[next] && next != goal) {
+		next := next_y * search.columns + next_x
+		if search.previous[next] != -2 || (search.blocked[next] && next != search.goal) {
 			continue
 		}
-		previous[next] = current
-		queue << next
+		search.previous[next] = current
+		search.queue << next
 	}
 }
 
@@ -67,19 +64,19 @@ fn route_cells_from_previous(goal int, previous []int) []int {
 	return cells
 }
 
-fn mark_route_obstacle(mut blocked []bool, columns int, rows int, obstacle entity.Bounds, grid f64) {
+fn mark_route_obstacle(mut route_grid entity.RouteContext, obstacle entity.Bounds) {
 	clearance := config.default_route_clearance
-	min_x := clamp_grid(int(math.floor(math.max(0.0, (obstacle.x - clearance) / grid))),
-		columns - 1)
-	max_x := clamp_grid(int(math.floor(math.min(f64(columns - 1), (obstacle.x + obstacle.width +
-		clearance) / grid))), columns - 1)
-	min_y := clamp_grid(int(math.floor(math.max(0.0, (obstacle.y - clearance) / grid))),
-		rows - 1)
-	max_y := clamp_grid(int(math.floor(math.min(f64(rows - 1), (obstacle.y + obstacle.height +
-		clearance) / grid))), rows - 1)
+	min_x := clamp_grid(int(math.floor(math.max(0.0, (obstacle.x - clearance) / route_grid.grid))),
+		route_grid.columns - 1)
+	max_x := clamp_grid(int(math.floor(math.min(f64(route_grid.columns - 1), (obstacle.x +
+		obstacle.width + clearance) / route_grid.grid))), route_grid.columns - 1)
+	min_y := clamp_grid(int(math.floor(math.max(0.0, (obstacle.y - clearance) / route_grid.grid))),
+		route_grid.rows - 1)
+	max_y := clamp_grid(int(math.floor(math.min(f64(route_grid.rows - 1), (obstacle.y +
+		obstacle.height + clearance) / route_grid.grid))), route_grid.rows - 1)
 	for y in min_y .. max_y + 1 {
 		for x in min_x .. max_x + 1 {
-			blocked[y * columns + x] = true
+			route_grid.blocked[y * route_grid.columns + x] = true
 		}
 	}
 }

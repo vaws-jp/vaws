@@ -4,8 +4,7 @@ import internal.config
 import internal.entity
 import math
 
-fn layout_table(node entity.Node, x f64, y f64, width f64, height f64, theme string,
-	mut plan entity.Plan) ! {
+fn layout_table(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
 	mut rows := [][]string{}
 	mut header_rows := []bool{}
 	collect_inline_table_rows(node, mut rows, mut header_rows)
@@ -19,13 +18,21 @@ fn layout_table(node entity.Node, x f64, y f64, width f64, height f64, theme str
 	}
 	row_height := dimension(node.attr('row-height'), config.default_table_row_height,
 		'table row height')!
-	if row_height * f64(rows.len) > height {
+	if row_height * f64(rows.len) > context.bounds.height {
 		return error('table content exceeds available height')
 	}
-	cell_width := width / f64(columns)
+	cell_width := context.bounds.width / f64(columns)
 	for row_index, row in rows {
-		append_table_row(node, row, header_rows[row_index], row_index, x, y, cell_width,
-			row_height, theme, mut plan)!
+		mut row_ctx := context
+		row_ctx.node = node
+		row_ctx.bounds = entity.Bounds{
+			x:      context.bounds.x
+			y:      context.bounds.y + f64(row_index) * row_height
+			width:  cell_width
+			height: row_height
+		}
+		row_ctx.depth = row_index
+		append_table_row(row_ctx, row, header_rows[row_index], mut plan)!
 	}
 }
 
@@ -73,12 +80,12 @@ fn table_column_count(rows [][]string) int {
 	return columns
 }
 
-fn append_table_row(node entity.Node, row []string, is_header bool, row_index int, x f64, y f64,
-	cell_width f64, row_height f64, theme string, mut plan entity.Plan) ! {
-	fill := table_cell_fill(node, is_header, theme)
-	text_color := table_cell_text_color(node, is_header, theme)
+fn append_table_row(ctx entity.LayoutContext, row []string, is_header bool, mut plan entity.Plan) ! {
+	node := ctx.node
+	fill := table_cell_fill(node, is_header, ctx.theme)
+	text_color := table_cell_text_color(node, is_header, ctx.theme)
 	font_size := table_cell_font_size(node, is_header)!
-	stroke := safe_color(node.attr('border-color'), if theme == 'dark' {
+	stroke := safe_color(node.attr('border-color'), if ctx.theme == 'dark' {
 		'#667085'
 	} else {
 		'#94A3B8'
@@ -86,12 +93,12 @@ fn append_table_row(node entity.Node, row []string, is_header bool, row_index in
 	for column, cell in row {
 		plan.ops << entity.DrawOp{
 			kind:       'rect'
-			id:         if row_index == 0 && column == 0 { node.attr('id') } else { '' }
+			id:         if ctx.depth == 0 && column == 0 { node.attr('id') } else { '' }
 			label:      cell
-			x:          x + f64(column) * cell_width
-			y:          y + f64(row_index) * row_height
-			width:      cell_width
-			height:     row_height
+			x:          ctx.bounds.x + f64(column) * ctx.bounds.width
+			y:          ctx.bounds.y
+			width:      ctx.bounds.width
+			height:     ctx.bounds.height
 			fill:       fill
 			stroke:     stroke
 			text_color: text_color

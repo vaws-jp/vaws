@@ -1,8 +1,8 @@
 module main
 
+import internal.command
 import internal.config
 import os
-import internal.command
 
 fn main() {
 	cfg := config.load()

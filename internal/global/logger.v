@@ -36,12 +36,12 @@ pub:
 
 pub interface LoggerInterface {
 	debug(code string, optional_message ...string)
-	debug_fields(code string, optional_message string, fields ...map[string]string)
+	debug_fields(code string, msg string, fields map[string]string)
 	info(code string, optional_message ...string)
 	warn(code string, optional_message ...string)
-	warn_fields(code string, optional_message string, fields ...map[string]string)
+	warn_fields(code string, msg string, fields map[string]string)
 	error(code string, optional_message ...string)
-	error_fields(code string, optional_message string, fields ...map[string]string)
+	error_fields(code string, msg string, fields map[string]string)
 	fatal(code string, optional_message ...string)
 }
 
@@ -84,9 +84,8 @@ pub fn (rcvr Logger) debug(code string, optional_message ...string) {
 	rcvr.log(.debug, code, first_optional_message(optional_message), map[string]string{})
 }
 
-pub fn (rcvr Logger) debug_fields(code string, optional_message string,
-	fields ...map[string]string) {
-	rcvr.log(.debug, code, optional_message, first_log_fields(fields))
+pub fn (rcvr Logger) debug_fields(code string, msg string, fields map[string]string) {
+	rcvr.log(.debug, code, msg, fields)
 }
 
 pub fn (rcvr Logger) info(code string, optional_message ...string) {
@@ -97,18 +96,16 @@ pub fn (rcvr Logger) warn(code string, optional_message ...string) {
 	rcvr.log(.warn, code, first_optional_message(optional_message), map[string]string{})
 }
 
-pub fn (rcvr Logger) warn_fields(code string, optional_message string,
-	fields ...map[string]string) {
-	rcvr.log(.warn, code, optional_message, first_log_fields(fields))
+pub fn (rcvr Logger) warn_fields(code string, msg string, fields map[string]string) {
+	rcvr.log(.warn, code, msg, fields)
 }
 
 pub fn (rcvr Logger) error(code string, optional_message ...string) {
 	rcvr.log(.error, code, first_optional_message(optional_message), map[string]string{})
 }
 
-pub fn (rcvr Logger) error_fields(code string, optional_message string,
-	fields ...map[string]string) {
-	rcvr.log(.error, code, optional_message, first_log_fields(fields))
+pub fn (rcvr Logger) error_fields(code string, msg string, fields map[string]string) {
+	rcvr.log(.error, code, msg, fields)
 }
 
 pub fn (rcvr Logger) fatal(code string, optional_message ...string) {
@@ -123,15 +120,7 @@ fn first_optional_message(messages []string) string {
 	return ''
 }
 
-fn first_log_fields(fields []map[string]string) map[string]string {
-	if fields.len > 0 {
-		return fields[0]
-	}
-	return map[string]string{}
-}
-
-fn (rcvr Logger) log(level LogLevel, code string, optional_message string,
-	fields map[string]string) {
+fn (rcvr Logger) log(level LogLevel, code string, msg string, fields map[string]string) {
 	if int(level) < int(rcvr.config.level) {
 		return
 	}
@@ -140,12 +129,12 @@ fn (rcvr Logger) log(level LogLevel, code string, optional_message string,
 	} else {
 		'Unknown message code'
 	}
-	message := if optional_message == '' {
+	message := if msg == '' {
 		message_text
 	} else {
-		'${message_text}: ${optional_message}'
+		'${message_text}: ${msg}'
 	}
-	error_detail := if level in [.error, .fatal] { optional_message } else { '' }
+	error_detail := if level in [.error, .fatal] { msg } else { '' }
 	entry := LogEntry{
 		timestamp: time.now().as_utc().format_rfc3339_nano()
 		level:     level.label()

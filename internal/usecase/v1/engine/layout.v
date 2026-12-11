@@ -5,17 +5,17 @@ import internal.entity
 import internal.global
 import math
 
-fn build_plans_from_config(document entity.Document, theme string, base_dir string,
-	cfg config.Configuration) ![]entity.Plan {
+fn (rcvr V1_ENGINE) build_plans_from_config(request entity.RenderRequest) ![]entity.Plan {
+	cfg := rcvr.config
 	logger := cfg.logger()
-	if theme !in ['light', 'dark'] {
-		logger.warn('IUVELBPFC0001', theme)
+	if request.theme !in ['light', 'dark'] {
+		logger.warn('IUVELBPFC0001', request.theme)
 		return error('theme must be light or dark')
 	}
-	mut normalized := document
-	if base_dir != '' {
-		logger.debug('IUVELBPFC0002', 'base directory=${base_dir}')
-		resolve_table_imports(mut normalized.root, base_dir)!
+	mut normalized := request.document
+	if request.base_dir != '' {
+		logger.debug('IUVELBPFC0002', 'base directory=${request.base_dir}')
+		resolve_table_imports(mut normalized.root, request.base_dir)!
 	}
 	mut frames := []entity.Node{}
 	collect_frames(normalized.root, mut frames)
@@ -32,7 +32,12 @@ fn build_plans_from_config(document entity.Document, theme string, base_dir stri
 	}
 	mut plans := []entity.Plan{}
 	for frame in frames {
-		plans << build_frame_plan(frame, theme, catalog, root_item_size) or {
+		plans << build_frame_plan(entity.LayoutContext{
+			node:      frame
+			theme:     request.theme
+			catalog:   catalog
+			item_size: root_item_size
+		}) or {
 			logger.error('IUVELBPFC0006', 'frame=${frame.attr('id')}: ${err.msg()}')
 			return err
 		}
@@ -92,15 +97,28 @@ fn collect_frames(node entity.Node, mut frames []entity.Node) {
 	}
 }
 
-fn build_frame_plan(frame entity.Node, theme string, catalog entity.AssetCatalog,
-	root_item_size f64) !entity.Plan {
-	mut plan := init_frame_plan(frame, theme)!
+fn build_frame_plan(request entity.LayoutContext) !entity.Plan {
+	frame := request.node
+	mut plan := init_frame_plan(frame, request.theme)!
 	padding := dimension(frame.attr('padding'), config.default_frame_padding, 'frame padding')!
 	gap := dimension(frame.attr('gap'), config.default_layout_gap, 'frame gap')!
-	item_size := dimension(frame.attr('item-size'), root_item_size, 'item size')!
+	item_size := dimension(frame.attr('item-size'), request.item_size, 'item size')!
 	content_top := frame_content_top(frame, padding, mut plan)
-	layout_children(frame.children, padding, content_top, plan.width - padding * 2, plan.height - padding - content_top,
-		frame.attr('layout'), gap, theme, catalog, item_size, mut plan, 0)!
+	context := entity.LayoutContext{
+		node:      frame
+		bounds:    entity.Bounds{
+			x:      padding
+			y:      content_top
+			width:  plan.width - padding * 2
+			height: plan.height - padding - content_top
+		}
+		layout:    frame.attr('layout')
+		gap:       gap
+		theme:     request.theme
+		catalog:   request.catalog
+		item_size: item_size
+	}
+	layout_children(frame.children, context, mut plan)!
 	layout_connections(frame, mut plan)!
 	return plan
 }

@@ -2,28 +2,26 @@ module engine
 
 import internal.entity
 
-fn layout_node(node entity.Node, x f64, y f64, width f64, height f64, theme string,
-	catalog entity.AssetCatalog, mut plan entity.Plan, item_size f64, depth int) ! {
+fn layout_node(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
 	if node.tag in ['spacer', 'blank'] {
 		return
 	}
 	if node.tag == 'table' {
-		layout_table(node, x, y, width, height, theme, mut plan)!
+		layout_table(node, context, mut plan)!
 		return
 	}
 	if is_container_node(node) {
-		layout_container_node(node, x, y, width, height, theme, catalog, mut plan, item_size,
-			depth)!
+		layout_container_node(node, context, mut plan)!
 		return
 	}
 	if node.tag in ['data', 'metadata', 'connection', 'connections', 'line', 'port'] {
 		return
 	}
 	if node.tag == 'item' {
-		layout_item_node(node, x, y, width, height, theme, catalog, mut plan, item_size)!
+		layout_item_node(node, context, mut plan)!
 		return
 	}
-	layout_shape_node(node, x, y, width, height, theme, mut plan)!
+	layout_shape_node(node, context, mut plan)!
 }
 
 fn is_container_node(node entity.Node) bool {

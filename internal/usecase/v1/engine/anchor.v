@@ -5,41 +5,40 @@ import internal.entity
 import math
 import strconv
 
-fn connection_point(box entity.Bounds, requested_side string, anchor_text string, other entity.Point) !entity.Point {
-	side := resolve_connection_side(box, requested_side, anchor_text, other)!
-	anchor := connection_anchor_position(anchor_text)!
-	return point_on_bounds(box, side, anchor)
+fn connection_point(box entity.Bounds, side string, anchor string, other entity.Point) !entity.Point {
+	resolved_side := resolve_connection_side(box, side, anchor, other)!
+	pos := connection_anchor_position(anchor)!
+	return point_on_bounds(box, resolved_side, pos)
 }
 
-fn resolve_connection_side(box entity.Bounds, requested_side string, anchor_text string,
-	other entity.Point) !string {
+fn resolve_connection_side(box entity.Bounds, side string, anchor string, other entity.Point) !string {
 	logger := config.load().logger()
-	mut side := requested_side
-	if anchor_text != '' {
-		if anchor_text.contains('-') {
-			parts := anchor_text.split('-')
+	mut resolved := side
+	if anchor != '' {
+		if anchor.contains('-') {
+			parts := anchor.split('-')
 			if parts.len != 2 || parts[0] !in ['left', 'right', 'top', 'bottom'] {
 				return error('connection anchor must use side-1 through side-5')
 			}
-			if side != '' && side != 'auto' && side != parts[0] {
-				return error('connection side conflicts with anchor `${anchor_text}`')
+			if resolved != '' && resolved != 'auto' && resolved != parts[0] {
+				return error('connection side conflicts with anchor `${anchor}`')
 			}
-			side = parts[0]
+			resolved = parts[0]
 		}
 	}
 	center := entity.Point{
 		x: box.x + box.width / 2
 		y: box.y + box.height / 2
 	}
-	if side == '' || side == 'auto' {
+	if resolved == '' || resolved == 'auto' {
 		if math.abs(other.x - center.x) >= math.abs(other.y - center.y) {
-			side = if other.x >= center.x { 'right' } else { 'left' }
+			resolved = if other.x >= center.x { 'right' } else { 'left' }
 		} else {
-			side = if other.y >= center.y { 'bottom' } else { 'top' }
+			resolved = if other.y >= center.y { 'bottom' } else { 'top' }
 		}
-		logger.debug('IUVEARCS0001', side)
+		logger.debug('IUVEARCS0001', resolved)
 	}
-	return side
+	return resolved
 }
 
 fn connection_anchor_position(anchor_text string) !f64 {

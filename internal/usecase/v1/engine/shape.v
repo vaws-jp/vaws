@@ -3,25 +3,23 @@ module engine
 import internal.config
 import internal.entity
 
-fn layout_shape_node(node entity.Node, x f64, y f64, width f64, height f64, theme string,
-	mut plan entity.Plan) ! {
-	plan.ops << shape_draw_op(node, x, y, width, height, theme)!
-	layout_ports(node, x, y, width, height, theme, mut plan)!
+fn layout_shape_node(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
+	plan.ops << shape_draw_op(node, context)!
+	layout_ports(node, context, mut plan)!
 }
 
-fn shape_draw_op(node entity.Node, x f64, y f64, width f64, height f64,
-	theme string) !entity.DrawOp {
+fn shape_draw_op(node entity.Node, context entity.LayoutContext) !entity.DrawOp {
 	return entity.DrawOp{
 		kind:       shape_kind(node.tag)
 		id:         node.attr('id')
 		label:      shape_label(node)
-		x:          x
-		y:          y
-		width:      width
-		height:     height
-		fill:       shape_fill(node, theme)
-		stroke:     shape_stroke(node, theme)
-		text_color: shape_text_color(node, theme)
+		x:          context.bounds.x
+		y:          context.bounds.y
+		width:      context.bounds.width
+		height:     context.bounds.height
+		fill:       shape_fill(node, context.theme)
+		stroke:     shape_stroke(node, context.theme)
+		text_color: shape_text_color(node, context.theme)
 		font_size:  dimension(node.attr('font-size'), config.default_shape_font_size,
 			'font size')!
 		radius:     dimension(node.attr('radius'), config.default_shape_radius, 'corner radius')!

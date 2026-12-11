@@ -6,7 +6,7 @@ import internal.repository
 import internal.usecase.v1.engine
 
 pub interface RenderUsecase {
-	render_svgs_from(source string, combine_frames bool, theme string, base_dir string) ![]entity.RenderedSVG
+	render_svgs_from(request entity.RenderRequest) ![]entity.RenderedSVG
 	validate_from(source string, theme string, base_dir string) !
 }
 
@@ -25,13 +25,16 @@ pub fn init_render_usecase(cfg config.Configuration, diagram_engine engine.Engin
 	}
 }
 
-pub fn (rcvr RENDER_USECASE) render_svgs_from(source string, combine_frames bool, theme string,
-	base_dir string) ![]entity.RenderedSVG {
+pub fn (rcvr RENDER_USECASE) render_svgs_from(request entity.RenderRequest) ![]entity.RenderedSVG {
 	logger := rcvr.config.logger()
-	logger.debug('IURRSF0001', 'theme=${theme} combined=${combine_frames}')
-	document := rcvr.engine.parse_document(source)!
-	plans := rcvr.engine.build_plans_from(document, theme, base_dir)!
-	if combine_frames {
+	logger.debug('IURRSF0001', 'theme=${request.theme} combined=${request.combine_frames}')
+	document := rcvr.engine.parse_document(request.source)!
+	plans := rcvr.engine.build_plans_from(entity.RenderRequest{
+		document: document
+		theme:    request.theme
+		base_dir: request.base_dir
+	})!
+	if request.combine_frames {
 		logger.debug('IURRSF0002', 'combining ${plans.len} frame(s)')
 		combined := rcvr.engine.combine_plans(plans)!
 		artifacts := [
@@ -58,6 +61,10 @@ pub fn (rcvr RENDER_USECASE) validate_from(source string, theme string, base_dir
 	logger := rcvr.config.logger()
 	logger.debug('IURVF0001', 'theme=${theme}')
 	document := rcvr.engine.parse_document(source)!
-	rcvr.engine.build_plans_from(document, theme, base_dir)!
+	rcvr.engine.build_plans_from(entity.RenderRequest{
+		document: document
+		theme:    theme
+		base_dir: base_dir
+	})!
 	logger.debug('IURVF0002')
 }

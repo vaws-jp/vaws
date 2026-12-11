@@ -4,6 +4,7 @@ import cli
 import flag
 import internal.config
 import internal.controller
+import internal.entity
 
 fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	if command_requested_help(cmd, cfg) {
@@ -28,8 +29,12 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	if normalized_format != config.default_output_format {
 		return error('format ${normalized_format} is not implemented yet; use --format ${config.default_output_format}')
 	}
-	paths := controller.init_default_render_controller(cfg).render_file(args[0], output,
-		combine_frames, theme.to_lower_ascii())!
+	paths := controller.init_default_render_controller(cfg).render_file(entity.RenderRequest{
+		input_path:     args[0]
+		output_path:    output
+		combine_frames: combine_frames
+		theme:          theme.to_lower_ascii()
+	})!
 	for path in paths {
 		if path != '-' {
 			logger.info('ICRER0002', path)
@@ -54,8 +59,11 @@ fn execute_render_markdown(cmd cli.Command, cfg config.Configuration) ! {
 	args := parser.finalize() or {
 		return error('usage: vaws render markdown <input.md> [options]; ${err.msg()}')
 	}
-	paths := controller.init_default_markdown_controller(cfg).render_markdown_file(args[0],
-		output, theme.to_lower_ascii())!
+	paths := controller.init_default_markdown_controller(cfg).render_markdown_file(entity.MarkdownRequest{
+		input_path:       args[0]
+		requested_output: output
+		theme:            theme.to_lower_ascii()
+	})!
 	for path in paths {
 		logger.info('ICRERM0002', path)
 		println('wrote ${path}')

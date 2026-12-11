@@ -2,12 +2,13 @@ module controller
 
 import os
 import internal.config
+import internal.entity
 import internal.usecase
 import internal.repository
 import internal.usecase.v1.engine
 
 pub interface MarkdownController {
-	render_markdown_file(input_path string, requested_output string, theme string) ![]string
+	render_markdown_file(request entity.MarkdownRequest) ![]string
 }
 
 struct MARKDOWN_CONTROLLER {
@@ -31,20 +32,24 @@ pub fn init_default_markdown_controller(cfg config.Configuration) MarkdownContro
 	return init_markdown_controller(cfg, markdown_usecase)
 }
 
-pub fn (rcvr MARKDOWN_CONTROLLER) render_markdown_file(input_path string,
-	requested_output string, theme string) ![]string {
+pub fn (rcvr MARKDOWN_CONTROLLER) render_markdown_file(request entity.MarkdownRequest) ![]string {
 	logger := rcvr.config.logger()
-	logger.debug('ICMRMF0001', 'input=${input_path} theme=${theme}')
-	source := os.read_file(input_path)!
-	output_path := if requested_output != '' {
-		requested_output
+	logger.debug('ICMRMF0001', 'input=${request.input_path} theme=${request.theme}')
+	source := os.read_file(request.input_path)!
+	output_path := if request.requested_output != '' {
+		request.requested_output
 	} else {
-		stem := os.file_name(input_path).all_before_last('.')
+		stem := os.file_name(request.input_path).all_before_last('.')
 		logger.debug('ICMRMF0002', 'using default output path')
-		os.join_path(os.dir(input_path), '${stem}${config.default_markdown_output_suffix}')
+		os.join_path(os.dir(request.input_path), '${stem}${config.default_markdown_output_suffix}')
 	}
 	prefix := os.file_name(output_path).all_before_last('.')
-	rendered := rcvr.usecase.render_markdown_from(source, prefix, theme, os.dir(os.abs_path(input_path)))!
+	rendered := rcvr.usecase.render_markdown_from(entity.MarkdownRequest{
+		source:   source
+		prefix:   prefix
+		theme:    request.theme
+		base_dir: os.dir(os.abs_path(request.input_path))
+	})!
 	directory := os.dir(output_path)
 	os.mkdir_all(directory)!
 	mut paths := []string{}

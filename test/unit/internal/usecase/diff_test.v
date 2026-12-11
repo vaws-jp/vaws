@@ -2,6 +2,7 @@ module internal_tests
 
 import internal.usecase
 import internal.config
+import internal.entity
 import internal.repository
 import internal.usecase.v1.engine
 
@@ -10,7 +11,11 @@ fn test_diff_marks_removed_and_added_elements() {
 	after := '<frame width="640" height="360"><rectangle id="new" title="New"/></frame>'
 	cfg := config.load()
 	diff := usecase.init_diff_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
-	result := diff.diff_svg_from(before, after, 'light', '', '') or {
+	result := diff.diff_svg_from(entity.DiffRequest{
+		before: before
+		after:  after
+		theme:  'light'
+	}) or {
 		assert false, err.msg()
 		return
 	}

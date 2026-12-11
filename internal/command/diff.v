@@ -4,6 +4,7 @@ import cli
 import flag
 import internal.config
 import internal.controller
+import internal.entity
 
 fn execute_diff(cmd cli.Command, cfg config.Configuration) ! {
 	logger := cfg.logger()
@@ -17,8 +18,12 @@ fn execute_diff(cmd cli.Command, cfg config.Configuration) ! {
 	args := parser.finalize() or {
 		return error('usage: vaws diff <before.xml> <after.xml> [options]; ${err.msg()}')
 	}
-	paths := controller.init_default_diff_controller(cfg).diff_files(args[0], args[1],
-		output, theme.to_lower_ascii())!
+	paths := controller.init_default_diff_controller(cfg).diff_files(entity.DiffRequest{
+		before_path:   args[0]
+		after_path:    args[1]
+		output_prefix: output
+		theme:         theme.to_lower_ascii()
+	})!
 	logger.info('ICDED0002', '${paths[0]}, ${paths[1]}')
 	println('removed: ${paths[0]}')
 	println('added: ${paths[1]}')

@@ -1,6 +1,7 @@
 module internal_tests
 
 import internal.config
+import internal.entity
 import internal.usecase.v1.engine
 
 fn test_layout_rectangle_in_frame() {
@@ -108,7 +109,11 @@ fn test_csv_table_import_is_loaded_relative_to_input() {
 		assert false, err.msg()
 		return
 	}
-	plans := engine_for_tests().build_plans_from(doc, 'light', 'docs/src/examples/samples') or {
+	plans := engine_for_tests().build_plans_from(entity.RenderRequest{
+		document: doc
+		theme:    'light'
+		base_dir: 'docs/src/examples/samples'
+	}) or {
 		assert false, err.msg()
 		return
 	}

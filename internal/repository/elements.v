@@ -91,15 +91,15 @@ fn write_item(mut out strings.Builder, op entity.DrawOp) {
 	if label_lines.len == 0 {
 		return
 	}
-	write_item_label(mut out, op, label_lines, label_font_size, line_height, icon_y, icon_size)
+	write_item_label(mut out, op, icon_y + icon_size + label_font_size, label_lines)
 }
 
-fn write_item_label(mut out strings.Builder, op entity.DrawOp, label_lines []string,
-	label_font_size f64, line_height f64, icon_y f64, icon_size f64) {
+fn write_item_label(mut out strings.Builder, op entity.DrawOp, label_y f64, lines []string) {
+	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
+	line_height := label_font_size * config.default_item_label_line_height
 	label_x := op.x + op.width / 2
-	label_y := icon_y + icon_size + label_font_size
 	out.write_string('<text x="${number(label_x)}" y="${number(label_y)}" text-anchor="middle" fill="${op.text_color}" font-family="Assistant, sans-serif" font-size="${number(label_font_size)}">\n')
-	for index, line in label_lines {
+	for index, line in lines {
 		dy := if index == 0 { 0.0 } else { line_height }
 		out.write_string('<tspan x="${number(label_x)}" dy="${number(dy)}">${xml.escape_text(line,
 			xml.EscapeConfig{})}</tspan>\n')

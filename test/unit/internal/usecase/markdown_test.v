@@ -2,6 +2,7 @@ module internal_tests
 
 import internal.usecase
 import internal.config
+import internal.entity
 import internal.repository
 import internal.usecase.v1.engine
 
@@ -10,7 +11,11 @@ fn test_markdown_fenced_xml_renders_to_sidecar() {
 	cfg := config.load()
 	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
 	markdown := usecase.init_markdown_usecase(cfg, renderer)
-	result := markdown.render_markdown_from(source, 'guide', 'light', '') or {
+	result := markdown.render_markdown_from(entity.MarkdownRequest{
+		source: source
+		prefix: 'guide'
+		theme:  'light'
+	}) or {
 		assert false, err.msg()
 		return
 	}

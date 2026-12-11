@@ -41,6 +41,10 @@ separate implementation is explicitly requested.
 - Inject configuration and required layer dependencies through constructors.
   Name project constructors and initializers with the `init_` prefix; do not
   introduce project-defined `new_` constructors.
+- When a function accumulates several related parameters, define a request or
+  context struct in `internal/entity/` and pass that struct instead. Keep entity
+  structs independent of higher-level layer interfaces, and define one struct
+  per file.
 - Name implementation structs in `UPPER_SNAKE_CASE`.
 - Name every method and function receiver `rcvr`.
 - Keep `pub` declarations limited to symbols required across module boundaries

@@ -4,26 +4,24 @@ import internal.config
 import internal.entity
 import math
 
-fn orthogonal_route_points(source entity.Point, target entity.Point, ops []entity.DrawOp, src string,
-	dst string, frame_width f64, frame_height f64, grid f64) []entity.Point {
+fn orthogonal_route_points(mut request entity.RouteContext) []entity.Point {
 	logger := config.load().logger()
-	if grid <= 0 || grid > config.max_route_grid_size {
-		logger.debug('IUVERORP0001', 'invalid grid=${grid}')
-		return simple_route_points(source, target)
+	if request.grid <= 0 || request.grid > config.max_route_grid_size {
+		logger.debug('IUVERORP0001', 'invalid grid=${request.grid}')
+		return simple_route_points(request.source, request.target)
 	}
-	obstacles := route_obstacles(ops, src, dst)
-	simple := simple_route_points(source, target)
-	if route_is_clear(simple, obstacles) {
+	request.obstacles = route_obstacles(request.ops, request.source_id, request.target_id)
+	simple := simple_route_points(request.source, request.target)
+	if route_is_clear(simple, request.obstacles) {
 		logger.debug('IUVERORP0002', 'clearance check passed')
 		return simple
 	}
-	cells := find_route_cells(source, target, frame_width, frame_height, obstacles, grid)
-	if cells.len == 0 {
+	request.cells = find_route_cells(mut request)
+	if request.cells.len == 0 {
 		logger.debug('IUVERORP0003', 'grid search found no route')
 		return simple
 	}
-	return route_points_from_cells(source, target, cells, grid,
-		int(math.ceil(frame_width / grid)) + 1)
+	return route_points_from_cells(request)
 }
 
 fn route_obstacles(ops []entity.DrawOp, src string, dst string) []entity.Bounds {
@@ -60,25 +58,24 @@ fn route_obstacles(ops []entity.DrawOp, src string, dst string) []entity.Bounds 
 	return obstacles
 }
 
-fn find_route_cells(source entity.Point, target entity.Point, frame_width f64, frame_height f64,
-	obstacles []entity.Bounds, grid f64) []int {
-	columns := int(math.ceil(frame_width / grid)) + 1
-	rows := int(math.ceil(frame_height / grid)) + 1
-	node_count := columns * rows
+fn find_route_cells(mut request entity.RouteContext) []int {
+	request.columns = int(math.ceil(request.frame_bounds.width / request.grid)) + 1
+	request.rows = int(math.ceil(request.frame_bounds.height / request.grid)) + 1
+	node_count := request.columns * request.rows
 	if node_count <= 0 || node_count > config.max_route_nodes {
 		return []
 	}
-	mut blocked := []bool{len: node_count}
-	for obstacle in obstacles {
-		mark_route_obstacle(mut blocked, columns, rows, obstacle, grid)
+	request.blocked = []bool{len: node_count}
+	for obstacle in request.obstacles {
+		mark_route_obstacle(mut request, obstacle)
 	}
-	start_x := clamp_grid(int(math.round(source.x / grid)), columns - 1)
-	start_y := clamp_grid(int(math.round(source.y / grid)), rows - 1)
-	target_x := clamp_grid(int(math.round(target.x / grid)), columns - 1)
-	target_y := clamp_grid(int(math.round(target.y / grid)), rows - 1)
-	start := start_y * columns + start_x
-	goal := target_y * columns + target_x
-	return breadth_first_route(start, goal, columns, rows, blocked)
+	start_x := clamp_grid(int(math.round(request.source.x / request.grid)), request.columns - 1)
+	start_y := clamp_grid(int(math.round(request.source.y / request.grid)), request.rows - 1)
+	target_x := clamp_grid(int(math.round(request.target.x / request.grid)), request.columns - 1)
+	target_y := clamp_grid(int(math.round(request.target.y / request.grid)), request.rows - 1)
+	request.start = start_y * request.columns + start_x
+	request.goal = target_y * request.columns + target_x
+	return breadth_first_route(mut request)
 }
 
 fn has_matching_route(connections []entity.Node, src string, dst string) bool {

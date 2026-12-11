@@ -5,12 +5,16 @@ import internal.entity
 
 fn layout_connections(frame entity.Node, mut plan entity.Plan) ! {
 	logger := config.load().logger()
-	mut centers := map[string]entity.Point{}
-	mut bounds := map[string]entity.Bounds{}
-	mut ports := map[string]bool{}
-	index_plan_endpoints(plan, mut centers, mut bounds, mut ports)
+	mut context := entity.ConnectionContext{
+		theme:   plan.theme
+		centers: map[string]entity.Point{}
+		bounds:  map[string]entity.Bounds{}
+		ports:   map[string]bool{}
+	}
+	index_plan_endpoints(plan, mut context)
 	mut connections := []entity.Node{}
 	collect_connections(frame, mut connections)
+	context.connections = connections
 	mut connection_index := 0
 	for connection in connections {
 		if connection.tag == 'line' {
@@ -20,13 +24,13 @@ fn layout_connections(frame entity.Node, mut plan entity.Plan) ! {
 		}
 		connection_index++
 		logger.debug('IUVECLC0002', '${connection.attr('src')} -> ${connection.attr('dst')}')
-		append_routed_connection(connection, connection_index, connections, centers, bounds,
-			ports, mut plan)!
+		context.connection = connection
+		context.index = connection_index
+		append_routed_connection(mut context, mut plan)!
 	}
 }
 
-fn index_plan_endpoints(plan entity.Plan, mut centers map[string]entity.Point,
-	mut bounds map[string]entity.Bounds, mut ports map[string]bool) {
+fn index_plan_endpoints(plan entity.Plan, mut context entity.ConnectionContext) {
 	for op in plan.ops {
 		if op.id == '' {
 			continue
@@ -36,23 +40,23 @@ fn index_plan_endpoints(plan entity.Plan, mut centers map[string]entity.Point,
 				x: op.x + op.width / 2
 				y: op.y + op.height / 2
 			}
-			centers[op.id] = center
-			bounds[op.id] = entity.Bounds{
+			context.centers[op.id] = center
+			context.bounds[op.id] = entity.Bounds{
 				x:      op.x
 				y:      op.y
 				width:  op.width
 				height: op.height
 			}
 			if op.endpoint_alias != '' {
-				centers[op.endpoint_alias] = center
-				bounds[op.endpoint_alias] = bounds[op.id]
+				context.centers[op.endpoint_alias] = center
+				context.bounds[op.endpoint_alias] = context.bounds[op.id]
 			}
 		} else if op.kind == 'port' {
-			centers[op.id] = entity.Point{
+			context.centers[op.id] = entity.Point{
 				x: op.x + op.width / 2
 				y: op.y + op.height / 2
 			}
-			ports[op.id] = true
+			context.ports[op.id] = true
 		}
 	}
 }
@@ -94,25 +98,22 @@ fn append_direct_line(connection entity.Node, mut plan entity.Plan) ! {
 	}
 }
 
-fn append_routed_connection(connection entity.Node, index int, connections []entity.Node,
-	centers map[string]entity.Point, bounds map[string]entity.Bounds, ports map[string]bool,
-	mut plan entity.Plan) ! {
-	src := endpoint_id(connection.attr('src'))
-	dst := endpoint_id(connection.attr('dst'))
-	source_center := centers[src] or { return error('connection source `${src}` was not found') }
-	target_center := centers[dst] or {
-		return error('connection destination `${dst}` was not found')
+fn append_routed_connection(mut context entity.ConnectionContext, mut plan entity.Plan) ! {
+	connection := context.connection
+	context.source_id = endpoint_id(connection.attr('src'))
+	context.target_id = endpoint_id(connection.attr('dst'))
+	if context.source_id !in context.centers {
+		return error('connection source `${context.source_id}` was not found')
 	}
-	source := resolve_connection_endpoint(connection, src, 'source', 'src-side', 'src-anchor',
-		target_center, centers, bounds, ports)!
-	target := resolve_connection_endpoint(connection, dst, 'destination', 'dst-side',
-		'dst-anchor', source_center, centers, bounds, ports)!
-	kind := validated_connection_kind(connection)!
-	stroke_style := connection_stroke_style(connection)!
-	points := routed_connection_points(connection, kind, connections, src, dst, source,
-		target, plan)!
-	plan.ops << routed_connection_op(connection, index, kind, stroke_style, source, target,
-		points, plan.theme)!
+	if context.target_id !in context.centers {
+		return error('connection destination `${context.target_id}` was not found')
+	}
+	context.source = resolve_connection_endpoint(context, true)!
+	context.target = resolve_connection_endpoint(context, false)!
+	context.kind = validated_connection_kind(connection)!
+	context.stroke_style = connection_stroke_style(connection)!
+	context.points = routed_connection_points(context, plan)!
+	plan.ops << routed_connection_op(context)!
 }
 
 fn validated_connection_kind(connection entity.Node) !string {
@@ -139,55 +140,72 @@ fn connection_stroke_style(connection entity.Node) !string {
 	return stroke_style
 }
 
-fn routed_connection_points(connection entity.Node, kind string, connections []entity.Node,
-	src string, dst string, source entity.Point, target entity.Point, plan entity.Plan) ![]entity.Point {
+fn routed_connection_points(route entity.ConnectionContext, plan entity.Plan) ![]entity.Point {
 	logger := config.load().logger()
-	mut points := orthogonal_route_points(source, target, plan.ops, src, dst, plan.width,
-		plan.height, dimension(connection.attr('grid'), config.default_connection_grid,
-		'connection grid')!)
-	if kind == 'traffic' && has_matching_route(connections, src, dst) {
-		logger.debug('IUVECRCP0001', 'offsetting duplicate route ${src} -> ${dst}')
+	mut route_ctx := entity.RouteContext{
+		source:       route.source
+		target:       route.target
+		ops:          plan.ops
+		source_id:    route.source_id
+		target_id:    route.target_id
+		frame_bounds: entity.Bounds{
+			width:  plan.width
+			height: plan.height
+		}
+		grid:         dimension(route.connection.attr('grid'), config.default_connection_grid,
+			'connection grid')!
+	}
+	mut points := orthogonal_route_points(mut route_ctx)
+	if route.kind == 'traffic'
+		&& has_matching_route(route.connections, route.source_id, route.target_id) {
+		logger.debug('IUVECRCP0001', 'offsetting duplicate route ${route.source_id} -> ${route.target_id}')
 		points = offset_route_points(points, config.default_traffic_offset)
 	}
 	return points
 }
 
-fn routed_connection_op(connection entity.Node, index int, kind string, stroke_style string,
-	source entity.Point, target entity.Point, points []entity.Point, theme string) !entity.DrawOp {
+fn routed_connection_op(route entity.ConnectionContext) !entity.DrawOp {
+	connection := route.connection
 	return entity.DrawOp{
 		kind:         'line'
 		id:           connection.attr('id')
 		label:        if connection.attr('label') != '' {
 			connection.attr('label')
 		} else {
-			connection_label(index)
+			connection_label(route.index)
 		}
-		x:            source.x
-		y:            source.y
-		x2:           target.x
-		y2:           target.y
-		points:       points
-		stroke:       safe_color(connection.attr('color'), if theme == 'dark' {
+		x:            route.source.x
+		y:            route.source.y
+		x2:           route.target.x
+		y2:           route.target.y
+		points:       route.points
+		stroke:       safe_color(connection.attr('color'), if route.theme == 'dark' {
 			'#98A2B3'
 		} else {
 			'#475467'
 		})
-		style:        stroke_style
-		arrowhead:    kind != 'route'
+		style:        route.stroke_style
+		arrowhead:    route.kind != 'route'
 		stroke_width: dimension(connection.attr('stroke-width'), dimension(connection.attr('width'),
 			config.default_connection_stroke_width, 'connection width')!, 'connection stroke width')!
 	}
 }
 
-fn resolve_connection_endpoint(connection entity.Node, id string, role string, side_attribute string,
-	anchor_attribute string, other entity.Point, centers map[string]entity.Point,
-	bounds map[string]entity.Bounds, ports map[string]bool) !entity.Point {
-	center := centers[id] or { return error('connection ${role} `${id}` was not found') }
-	if id in ports {
+fn resolve_connection_endpoint(ctx entity.ConnectionContext, is_source bool) !entity.Point {
+	id := if is_source { ctx.source_id } else { ctx.target_id }
+	other_id := if is_source { ctx.target_id } else { ctx.source_id }
+	role := if is_source { 'source' } else { 'destination' }
+	side_attr := if is_source { 'src-side' } else { 'dst-side' }
+	anchor_attr := if is_source { 'src-anchor' } else { 'dst-anchor' }
+	center := ctx.centers[id] or { return error('connection ${role} `${id}` was not found') }
+	other := ctx.centers[other_id] or {
+		return error('connection ${role} `${other_id}` was not found')
+	}
+	if id in ctx.ports {
 		return center
 	}
-	box := bounds[id] or { return error('connection ${role} `${id}` has no bounds') }
-	return connection_point(box, connection.attr(side_attribute), connection.attr(anchor_attribute),
+	box := ctx.bounds[id] or { return error('connection ${role} `${id}` has no bounds') }
+	return connection_point(box, ctx.connection.attr(side_attr), ctx.connection.attr(anchor_attr),
 		other)
 }
 

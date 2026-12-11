@@ -1,13 +1,14 @@
 module controller
 
 import internal.config
+import internal.entity
 import os
 import internal.repository
 import internal.usecase
 import internal.usecase.v1.engine
 
 pub interface DiffController {
-	diff_files(before_path string, after_path string, output_prefix string, theme string) ![]string
+	diff_files(request entity.DiffRequest) ![]string
 }
 
 struct DIFF_CONTROLLER {
@@ -27,15 +28,19 @@ pub fn init_default_diff_controller(cfg config.Configuration) DiffController {
 	return init_diff_controller(cfg, diff_usecase)
 }
 
-pub fn (rcvr DIFF_CONTROLLER) diff_files(before_path string, after_path string,
-	output_prefix string, theme string) ![]string {
+pub fn (rcvr DIFF_CONTROLLER) diff_files(request entity.DiffRequest) ![]string {
 	logger := rcvr.config.logger()
-	logger.debug('ICDDF0001', 'before=${before_path} after=${after_path}')
-	before := os.read_file(before_path)!
-	after := os.read_file(after_path)!
-	result := rcvr.usecase.diff_svg_from(before, after, theme, os.dir(os.abs_path(before_path)),
-		os.dir(os.abs_path(after_path)))!
-	mut prefix := output_prefix.trim_space()
+	logger.debug('ICDDF0001', 'before=${request.before_path} after=${request.after_path}')
+	before := os.read_file(request.before_path)!
+	after := os.read_file(request.after_path)!
+	result := rcvr.usecase.diff_svg_from(entity.DiffRequest{
+		before:     before
+		after:      after
+		theme:      request.theme
+		before_dir: os.dir(os.abs_path(request.before_path))
+		after_dir:  os.dir(os.abs_path(request.after_path))
+	})!
+	mut prefix := request.output_prefix.trim_space()
 	if prefix == '' {
 		prefix = config.default_diff_output_prefix
 		logger.debug('ICDDF0002', 'using default output prefix=${prefix}')

@@ -3,11 +3,10 @@ module usecase
 import internal.config
 import internal.entity
 import internal.repository
-import internal.global
 import internal.usecase.v1.engine
 
 pub interface DiffUsecase {
-	diff_svg_from(before string, after string, theme string, before_dir string, after_dir string) !entity.DiffImages
+	diff_svg_from(request entity.DiffRequest) !entity.DiffImages
 }
 
 struct DIFF_USECASE {
@@ -25,16 +24,23 @@ pub fn init_diff_usecase(cfg config.Configuration, diagram_engine engine.Engine,
 	}
 }
 
-pub fn (rcvr DIFF_USECASE) diff_svg_from(before string, after string, theme string,
-	before_dir string, after_dir string) !entity.DiffImages {
+pub fn (rcvr DIFF_USECASE) diff_svg_from(request entity.DiffRequest) !entity.DiffImages {
 	logger := rcvr.config.logger()
-	logger.debug('IUDDSF0001', 'theme=${theme}')
-	before_document := rcvr.engine.parse_document(before)!
-	after_document := rcvr.engine.parse_document(after)!
-	before_plans := rcvr.engine.build_plans_from(before_document, theme, before_dir)!
-	after_plans := rcvr.engine.build_plans_from(after_document, theme, after_dir)!
-	mut before_plan := single_or_combined_plan(before_plans, logger, rcvr.engine)!
-	mut after_plan := single_or_combined_plan(after_plans, logger, rcvr.engine)!
+	logger.debug('IUDDSF0001', 'theme=${request.theme}')
+	before_document := rcvr.engine.parse_document(request.before)!
+	after_document := rcvr.engine.parse_document(request.after)!
+	before_plans := rcvr.engine.build_plans_from(entity.RenderRequest{
+		document: before_document
+		theme:    request.theme
+		base_dir: request.before_dir
+	})!
+	after_plans := rcvr.engine.build_plans_from(entity.RenderRequest{
+		document: after_document
+		theme:    request.theme
+		base_dir: request.after_dir
+	})!
+	mut before_plan := rcvr.single_or_combined_plan(before_plans)!
+	mut after_plan := rcvr.single_or_combined_plan(after_plans)!
 	before_by_id := draw_ops_by_id(before_plan.ops)
 	after_by_id := draw_ops_by_id(after_plan.ops)
 	before_plan.ops = removed_or_changed_ops(before_plan.ops, after_by_id)
@@ -47,14 +53,14 @@ pub fn (rcvr DIFF_USECASE) diff_svg_from(before string, after string, theme stri
 	}
 }
 
-fn single_or_combined_plan(plans []entity.Plan, logger global.LoggerInterface,
-	diagram_engine engine.Engine) !entity.Plan {
+fn (rcvr DIFF_USECASE) single_or_combined_plan(plans []entity.Plan) !entity.Plan {
+	logger := rcvr.config.logger()
 	if plans.len == 1 {
 		logger.debug('IUDSOCP0001', 'using single-frame plan')
 		return plans[0]
 	}
 	logger.debug('IUDSOCP0002', 'combining ${plans.len} frame(s)')
-	return diagram_engine.combine_plans(plans)
+	return rcvr.engine.combine_plans(plans)
 }
 
 fn draw_ops_by_id(ops []entity.DrawOp) map[string]entity.DrawOp {

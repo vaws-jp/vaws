@@ -4,15 +4,20 @@ import internal.config
 import internal.entity
 import math
 
-fn layout_ports(node entity.Node, x f64, y f64, width f64, height f64, theme string,
-	mut plan entity.Plan) ! {
+fn layout_ports(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
 	port_counts := port_counts_by_side(node.children)
 	mut port_indexes := map[string]int{}
 	for port in node.children {
-		if port.tag == 'port' {
-			append_port_op(port, port_counts, mut port_indexes, x, y, width, height, theme, mut
-				plan)!
+		if port.tag != 'port' {
+			continue
 		}
+		side := if port.attr('side') in ['', 'auto'] { 'right' } else { port.attr('side') }
+		port_index := port_indexes[side] or { 0 }
+		port_indexes[side] = port_index + 1
+		default_anchor := f64(port_index + 1) / f64(port_counts[side] + 1)
+		mut port_ctx := context
+		port_ctx.node = port
+		plan.ops << port_draw_op(port_ctx, side, default_anchor)!
 	}
 }
 
@@ -27,36 +32,37 @@ fn port_counts_by_side(children []entity.Node) map[string]int {
 	return counts
 }
 
-fn append_port_op(port entity.Node, port_counts map[string]int, mut port_indexes map[string]int,
-	x f64, y f64, width f64, height f64, theme string, mut plan entity.Plan) ! {
-	plan.ops << port_draw_op(port, port_counts, mut port_indexes, x, y, width, height,
-		theme)!
-}
-
-fn port_draw_op(port entity.Node, port_counts map[string]int, mut port_indexes map[string]int,
-	x f64, y f64, width f64, height f64, theme string) !entity.DrawOp {
+fn port_draw_op(ctx entity.LayoutContext, side string, default_anchor f64) !entity.DrawOp {
+	port := ctx.node
 	port_id := required_port_id(port)!
-	port_width, port_height := port_dimensions(port)!
 	port_title := port.attr('title')
-	side, anchor := port_side_anchor(port, port_counts, mut port_indexes)!
-	position := port_top_left(x, y, width, height, port_width, port_height, anchor, side)!
+	anchor := if port.attr('anchor') != '' {
+		math.min(1.0, dimension(port.attr('anchor'), config.default_port_anchor, 'port anchor')!)
+	} else {
+		default_anchor
+	}
+	box := port_bounds(ctx.bounds, port, side, anchor)!
 	return entity.DrawOp{
 		kind:       'port'
 		id:         port_id
 		label:      port_title
-		x:          position.x
-		y:          position.y
-		width:      port_width
-		height:     port_height
-		fill:       safe_color(port.attr('fill'), if theme == 'dark' { '#344054' } else { '#FFFFFF' })
-		stroke:     safe_color(port.attr('stroke'), if theme == 'dark' {
+		x:          box.x
+		y:          box.y
+		width:      box.width
+		height:     box.height
+		fill:       safe_color(port.attr('fill'), if ctx.theme == 'dark' {
+			'#344054'
+		} else {
+			'#FFFFFF'
+		})
+		stroke:     safe_color(port.attr('stroke'), if ctx.theme == 'dark' {
 			'#D0D5DD'
 		} else {
 			'#475467'
 		})
-		text_color: if theme == 'dark' { '#F2F4F7' } else { '#101828' }
+		text_color: if ctx.theme == 'dark' { '#F2F4F7' } else { '#101828' }
 		font_size:  dimension(port.attr('font-size'), config.default_port_font_size, 'port font size')!
-		radius:     math.min(port_width, port_height) / 2
+		radius:     math.min(box.width, box.height) / 2
 	}
 }
 
@@ -89,64 +95,51 @@ fn port_dimensions(port entity.Node) !(f64, f64) {
 	return port_width, port_height
 }
 
-fn port_side_anchor(port entity.Node, port_counts map[string]int,
-	mut port_indexes map[string]int) !(string, f64) {
-	raw_side := port.attr('side')
-	side := if raw_side in ['', 'auto'] { 'right' } else { raw_side }
-	port_index := port_indexes[side] or { 0 }
-	port_indexes[side] = port_index + 1
-	anchor := if port.attr('anchor') != '' {
-		math.min(1.0, dimension(port.attr('anchor'), config.default_port_anchor, 'port anchor')!)
-	} else {
-		f64(port_index + 1) / f64(port_counts[side] + 1)
-	}
-	return side, anchor
-}
-
-fn port_top_left(x f64, y f64, width f64, height f64, port_width f64, port_height f64,
-	anchor f64, side string) !entity.Point {
-	anchor_point := port_anchor_point(x, y, width, height, anchor, side)!
+fn port_bounds(parent entity.Bounds, port entity.Node, side string, anchor f64) !entity.Bounds {
+	port_width, port_height := port_dimensions(port)!
+	anchor_point := port_anchor_point(parent, side, anchor)!
 	port_x := match side {
-		'left' { x }
-		'right' { x + width - port_width }
+		'left' { parent.x }
+		'right' { parent.x + parent.width - port_width }
 		else { anchor_point.x - port_width / 2 }
 	}
 	port_y := match side {
-		'top' { y }
-		'bottom' { y + height - port_height }
+		'top' { parent.y }
+		'bottom' { parent.y + parent.height - port_height }
 		else { anchor_point.y - port_height / 2 }
 	}
-	return entity.Point{
-		x: port_x
-		y: port_y
+	return entity.Bounds{
+		x:      port_x
+		y:      port_y
+		width:  port_width
+		height: port_height
 	}
 }
 
-fn port_anchor_point(x f64, y f64, width f64, height f64, anchor f64,
-	side string) !entity.Point {
+fn port_anchor_point(bounds entity.Bounds, side string, anchor f64) !entity.Point {
 	return match side {
 		'right' {
 			entity.Point{
-				x: x + width
-				y: y + height * anchor
+				x: bounds.x + bounds.width
+				y: bounds.y + bounds.height * anchor
 			}
 		}
 		'left' {
 			entity.Point{
-				x: x
-				y: y + height * anchor
+				x: bounds.x
+				y: bounds.y + bounds.height * anchor
 			}
 		}
 		'top' {
 			entity.Point{
-				x: x + width * anchor
-				y: y
+				x: bounds.x + bounds.width * anchor
+				y: bounds.y
 			}
 		}
 		'bottom' {
 			entity.Point{
-				x: x + width * anchor
-				y: y + height
+				x: bounds.x + bounds.width * anchor
+				y: bounds.y + bounds.height
 			}
 		}
 		else {

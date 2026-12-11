@@ -3,23 +3,24 @@ module engine
 import internal.entity
 import math
 
-fn route_points_from_cells(source entity.Point, target entity.Point, cells []int,
-	grid f64, columns int) []entity.Point {
+fn route_points_from_cells(request entity.RouteContext) []entity.Point {
 	mut raw_points := []entity.Point{}
 	append_route_point(mut raw_points, entity.Point{
-		x: source.x
-		y: source.y
+		x: request.source.x
+		y: request.source.y
 	})
-	start_grid := route_grid_point(cells[0], columns, grid)
-	append_grid_route_start(mut raw_points, source, start_grid)
-	for route_cell in cells {
-		append_route_point(mut raw_points, route_grid_point(route_cell, columns, grid))
+	start_grid := route_grid_point(request.cells[0], request.columns, request.grid)
+	append_grid_route_start(mut raw_points, request.source, start_grid)
+	for route_cell in request.cells {
+		append_route_point(mut raw_points, route_grid_point(route_cell, request.columns,
+			request.grid))
 	}
-	target_grid := route_grid_point(cells[cells.len - 1], columns, grid)
-	append_grid_route_end(mut raw_points, target_grid, target)
+	target_grid := route_grid_point(request.cells[request.cells.len - 1], request.columns,
+		request.grid)
+	append_grid_route_end(mut raw_points, target_grid, request.target)
 	append_route_point(mut raw_points, entity.Point{
-		x: target.x
-		y: target.y
+		x: request.target.x
+		y: request.target.y
 	})
 	return simplify_route_points(raw_points)
 }
