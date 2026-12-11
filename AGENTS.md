@@ -33,6 +33,34 @@ separate implementation is explicitly requested.
 - Format V code with `make fmt`.
 - The CLI binary is written to `build/vaws`.
 
+## Architecture and Naming Conventions
+
+- Behavior-bearing layers should expose interfaces and keep their concrete
+  implementation structs private. Use interface types for dependencies between
+  layers; keep pure data entities as structs.
+- Inject configuration and required layer dependencies through constructors.
+  Name project constructors and initializers with the `init_` prefix; do not
+  introduce project-defined `new_` constructors.
+- Name implementation structs in `UPPER_SNAKE_CASE`.
+- Name every method and function receiver `rcvr`.
+- Keep `pub` declarations limited to symbols required across module boundaries
+  or by public interfaces.
+
+## Logging and Message Codes
+
+- Obtain loggers through configuration and use logger methods such as
+  `logger.debug`, `logger.info`, `logger.warn`, and `logger.error`; do not add
+  `log_*` helper functions.
+- Pass the message-code string directly to the logger. The logger resolves its
+  message from `mcodes` in `internal/global/mcode.v`; callers should not look
+  up the message map themselves.
+- Derive message-code prefixes from the initials of the module/directory
+  hierarchy, source file name, and function name. For example,
+  `internal/controller/diff.v` function `diff_files` uses the `ICDDF` prefix.
+- Append a four-digit sequence beginning at `0001`, incrementing as needed to
+  keep codes unique for a prefix. When adding or moving a log call, update both
+  the call site and its `mcodes` entry.
+
 ## Change Guidelines
 
 - Follow the existing package boundaries and naming conventions.

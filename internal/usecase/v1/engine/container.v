@@ -66,7 +66,9 @@ fn container_layout(node entity.Node) string {
 
 fn append_group_op(node entity.Node, x f64, y f64, width f64, height f64, theme string,
 	catalog entity.AssetCatalog, mut plan entity.Plan) ! {
+	logger := config.load().logger()
 	group_style := catalog.group_styles[node.tag] or {
+		logger.debug('IUVECAGO0001', node.tag)
 		entity.GroupStyle{
 			stroke:     if theme == 'dark' { '#667085' } else { '#98A2B3' }
 			line_style: 'dashed'

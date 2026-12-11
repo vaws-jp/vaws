@@ -1,5 +1,6 @@
 module engine
 
+import internal.config
 import internal.entity
 import math
 import strconv
@@ -12,6 +13,7 @@ fn connection_point(box entity.Bounds, requested_side string, anchor_text string
 
 fn resolve_connection_side(box entity.Bounds, requested_side string, anchor_text string,
 	other entity.Point) !string {
+	logger := config.load().logger()
 	mut side := requested_side
 	if anchor_text != '' {
 		if anchor_text.contains('-') {
@@ -35,6 +37,7 @@ fn resolve_connection_side(box entity.Bounds, requested_side string, anchor_text
 		} else {
 			side = if other.y >= center.y { 'bottom' } else { 'top' }
 		}
+		logger.debug('IUVEARCS0001', side)
 	}
 	return side
 }

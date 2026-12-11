@@ -6,16 +6,20 @@ import math
 
 fn orthogonal_route_points(source entity.Point, target entity.Point, ops []entity.DrawOp, src string,
 	dst string, frame_width f64, frame_height f64, grid f64) []entity.Point {
+	logger := config.load().logger()
 	if grid <= 0 || grid > config.max_route_grid_size {
+		logger.debug('IUVERORP0001', 'invalid grid=${grid}')
 		return simple_route_points(source, target)
 	}
 	obstacles := route_obstacles(ops, src, dst)
 	simple := simple_route_points(source, target)
 	if route_is_clear(simple, obstacles) {
+		logger.debug('IUVERORP0002', 'clearance check passed')
 		return simple
 	}
 	cells := find_route_cells(source, target, frame_width, frame_height, obstacles, grid)
 	if cells.len == 0 {
+		logger.debug('IUVERORP0003', 'grid search found no route')
 		return simple
 	}
 	return route_points_from_cells(source, target, cells, grid,

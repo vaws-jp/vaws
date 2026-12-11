@@ -1,6 +1,7 @@
 module internal_tests
 
 import os
+import internal.config
 import internal.command
 
 fn test_version_string_comes_from_version_file() {
@@ -15,15 +16,18 @@ fn test_version_string_comes_from_version_file() {
 		assert part.len > 0
 		assert part.bytes().all(it.is_digit())
 	}
-	assert command.version_string() == 'vaws ${trimmed_version}'
+	app := command.init_application(config.load())
+	assert app.version_string() == 'vaws ${trimmed_version}'
 }
 
 fn test_help_mentions_vaws() {
-	assert command.help_text().contains('vaws')
+	app := command.init_application(config.load())
+	assert app.help_text().contains('vaws')
 }
 
 fn test_generated_help_lists_top_level_commands() {
-	help := command.help_text()
+	app := command.init_application(config.load())
+	help := app.help_text()
 	assert help.contains('render')
 	assert help.contains('validate')
 	assert help.contains('icon')

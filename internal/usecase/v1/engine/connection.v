@@ -4,6 +4,7 @@ import internal.config
 import internal.entity
 
 fn layout_connections(frame entity.Node, mut plan entity.Plan) ! {
+	logger := config.load().logger()
 	mut centers := map[string]entity.Point{}
 	mut bounds := map[string]entity.Bounds{}
 	mut ports := map[string]bool{}
@@ -13,10 +14,12 @@ fn layout_connections(frame entity.Node, mut plan entity.Plan) ! {
 	mut connection_index := 0
 	for connection in connections {
 		if connection.tag == 'line' {
+			logger.debug('IUVECLC0001', connection.attr('id'))
 			append_direct_line(connection, mut plan)!
 			continue
 		}
 		connection_index++
+		logger.debug('IUVECLC0002', '${connection.attr('src')} -> ${connection.attr('dst')}')
 		append_routed_connection(connection, connection_index, connections, centers, bounds,
 			ports, mut plan)!
 	}
@@ -55,6 +58,7 @@ fn index_plan_endpoints(plan entity.Plan, mut centers map[string]entity.Point,
 }
 
 fn append_direct_line(connection entity.Node, mut plan entity.Plan) ! {
+	logger := config.load().logger()
 	x1 := dimension(connection.attr('x1'), dimension(connection.attr('x'), 0, 'line x')!,
 		'line x1')!
 	y1 := dimension(connection.attr('y1'), dimension(connection.attr('y'), 0, 'line y')!,
@@ -63,6 +67,7 @@ fn append_direct_line(connection entity.Node, mut plan entity.Plan) ! {
 	y2 := dimension(connection.attr('y2'), 0, 'line y2')!
 	style := connection.attr('stroke-style')
 	if style != '' && style !in ['solid', 'dashed', 'dotted'] {
+		logger.warn('IUVECADL0001', 'stroke-style=${style}')
 		return error('unsupported line stroke-style `${style}`')
 	}
 	plan.ops << entity.DrawOp{
@@ -111,20 +116,24 @@ fn append_routed_connection(connection entity.Node, index int, connections []ent
 }
 
 fn validated_connection_kind(connection entity.Node) !string {
+	logger := config.load().logger()
 	kind := connection.attr('kind')
 	if kind !in ['', 'connection', 'route', 'traffic'] {
+		logger.warn('IUVECVCK0001', 'kind=${kind}')
 		return error('unsupported connection kind `${kind}`')
 	}
 	return kind
 }
 
 fn connection_stroke_style(connection entity.Node) !string {
+	logger := config.load().logger()
 	stroke_style := if connection.attr('stroke-style') != '' {
 		connection.attr('stroke-style')
 	} else {
 		'solid'
 	}
 	if stroke_style !in ['solid', 'dashed', 'dotted'] {
+		logger.warn('IUVECCSS0001', 'stroke-style=${stroke_style}')
 		return error('unsupported connection stroke-style `${stroke_style}`')
 	}
 	return stroke_style
@@ -132,10 +141,12 @@ fn connection_stroke_style(connection entity.Node) !string {
 
 fn routed_connection_points(connection entity.Node, kind string, connections []entity.Node,
 	src string, dst string, source entity.Point, target entity.Point, plan entity.Plan) ![]entity.Point {
+	logger := config.load().logger()
 	mut points := orthogonal_route_points(source, target, plan.ops, src, dst, plan.width,
 		plan.height, dimension(connection.attr('grid'), config.default_connection_grid,
 		'connection grid')!)
 	if kind == 'traffic' && has_matching_route(connections, src, dst) {
+		logger.debug('IUVECRCP0001', 'offsetting duplicate route ${src} -> ${dst}')
 		points = offset_route_points(points, config.default_traffic_offset)
 	}
 	return points

@@ -2,12 +2,21 @@ module engine
 
 import encoding.xml
 import internal.entity
+import internal.global
 
-pub fn parse_document(source string) !entity.Document {
+fn parse_document_with_logger(source string, logger global.LoggerInterface) !entity.Document {
+	logger.debug('IUVEPPDWL0001', 'bytes=${source.len}')
 	xml_source := with_xml_prolog_if_needed(source)
-	parsed := xml.XMLDocument.from_string(xml_source) or { return error('invalid XML: ${err}') }
+	parsed := xml.XMLDocument.from_string(xml_source) or {
+		logger.error('IUVEPPDWL0002', err.msg())
+		return error('invalid XML: ${err}')
+	}
 	root := to_node(parsed.root)
-	validate_document_root(root)!
+	validate_document_root(root) or {
+		logger.error('IUVEPPDWL0003', err.msg())
+		return err
+	}
+	logger.debug('IUVEPPDWL0004', 'root=${root.tag}')
 	return entity.Document{
 		root:        root
 		legacy_root: root.tag !in ['vaws', 'xaligo']

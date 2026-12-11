@@ -1,16 +1,19 @@
 module command
 
 import cli
+import internal.config
 
-fn render_command() cli.Command {
+fn render_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'render'
 		usage:         '<input.xml> [options]'
 		description:   'Render an XML diagram to SVG.'
 		disable_flags: true
 		flags:         command_flags(render_flags())
-		execute:       execute_render
-		commands:      [render_markdown_command()]
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_render(cmd, cfg)!
+		}
+		commands:      [render_markdown_command(cfg)]
 	}
 }
 
@@ -40,7 +43,7 @@ fn render_flags() []cli.Flag {
 	]
 }
 
-fn render_markdown_command() cli.Command {
+fn render_markdown_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'markdown'
 		usage:         '<input.md> [options]'
@@ -59,6 +62,8 @@ fn render_markdown_command() cli.Command {
 				description: 'Color theme (light or dark).'
 			},
 		])
-		execute:       execute_render_markdown
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_render_markdown(cmd, cfg)!
+		}
 	}
 }

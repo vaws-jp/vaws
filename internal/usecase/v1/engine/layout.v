@@ -2,37 +2,48 @@ module engine
 
 import internal.config
 import internal.entity
+import internal.global
 import math
 
-pub fn build_plans(document entity.Document, theme string) ![]entity.Plan {
-	return build_plans_from(document, theme, '')
-}
-
-pub fn build_plans_from(document entity.Document, theme string, base_dir string) ![]entity.Plan {
+fn build_plans_from_config(document entity.Document, theme string, base_dir string,
+	cfg config.Configuration) ![]entity.Plan {
+	logger := cfg.logger()
 	if theme !in ['light', 'dark'] {
+		logger.warn('IUVELBPFC0001', theme)
 		return error('theme must be light or dark')
 	}
 	mut normalized := document
 	if base_dir != '' {
+		logger.debug('IUVELBPFC0002', 'base directory=${base_dir}')
 		resolve_table_imports(mut normalized.root, base_dir)!
 	}
 	mut frames := []entity.Node{}
 	collect_frames(normalized.root, mut frames)
 	if frames.len == 0 {
+		logger.warn('IUVELBPFC0003', 'document contains no frame')
 		return error('document does not contain a <frame>')
 	}
-	catalog := config.asset_catalog()
+	logger.debug('IUVELBPFC0004', '${frames.len}')
+	catalog := config.asset_catalog_with_config(cfg)
 	root_item_size := dimension(normalized.root.attr('item-size'), config.default_item_size,
-		'item size')!
+		'item size') or {
+		logger.error('IUVELBPFC0005', err.msg())
+		return err
+	}
 	mut plans := []entity.Plan{}
 	for frame in frames {
-		plans << build_frame_plan(frame, theme, catalog, root_item_size)!
+		plans << build_frame_plan(frame, theme, catalog, root_item_size) or {
+			logger.error('IUVELBPFC0006', 'frame=${frame.attr('id')}: ${err.msg()}')
+			return err
+		}
 	}
+	logger.debug('IUVELBPFC0007', '${plans.len} frame(s)')
 	return plans
 }
 
-pub fn combine_plans(plans []entity.Plan) !entity.Plan {
+fn combine_plans_with_logger(plans []entity.Plan, logger global.LoggerInterface) !entity.Plan {
 	if plans.len == 0 {
+		logger.warn('IUVELCPWL0001', 'no plans to combine')
 		return error('no frames to combine')
 	}
 	width, height := combined_plan_size(plans)
@@ -83,7 +94,7 @@ fn collect_frames(node entity.Node, mut frames []entity.Node) {
 
 fn build_frame_plan(frame entity.Node, theme string, catalog entity.AssetCatalog,
 	root_item_size f64) !entity.Plan {
-	mut plan := new_frame_plan(frame, theme)!
+	mut plan := init_frame_plan(frame, theme)!
 	padding := dimension(frame.attr('padding'), config.default_frame_padding, 'frame padding')!
 	gap := dimension(frame.attr('gap'), config.default_layout_gap, 'frame gap')!
 	item_size := dimension(frame.attr('item-size'), root_item_size, 'item size')!
@@ -94,7 +105,7 @@ fn build_frame_plan(frame entity.Node, theme string, catalog entity.AssetCatalog
 	return plan
 }
 
-fn new_frame_plan(frame entity.Node, theme string) !entity.Plan {
+fn init_frame_plan(frame entity.Node, theme string) !entity.Plan {
 	width := dimension(frame.attr('width'), config.default_frame_width, 'frame width')!
 	height := dimension(frame.attr('height'), config.default_frame_height, 'frame height')!
 	if width <= 0 || height <= 0 {

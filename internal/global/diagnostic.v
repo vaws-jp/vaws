@@ -1,4 +1,4 @@
-module share
+module global
 
 import internal.entity
 

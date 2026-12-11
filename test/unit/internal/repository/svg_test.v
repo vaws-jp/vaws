@@ -1,6 +1,7 @@
 module internal_tests
 
 import internal.entity
+import internal.config
 import internal.repository
 
 fn test_svg_output_escapes_text() {
@@ -24,7 +25,7 @@ fn test_svg_output_escapes_text() {
 			},
 		]
 	}
-	output := repository.render_svg(plan) or {
+	output := repository.init_svg_renderer(config.load()).render_svg(plan) or {
 		assert false, err.msg()
 		return
 	}
@@ -48,7 +49,7 @@ fn test_svg_renders_embedded_service_icon() {
 			},
 		]
 	}
-	output := repository.render_svg(plan) or {
+	output := repository.init_svg_renderer(config.load()).render_svg(plan) or {
 		assert false, err.msg()
 		return
 	}

@@ -10,7 +10,7 @@ fn dimension(value string, fallback f64, label string) !f64 {
 	}
 	parsed := strconv.atof64(value) or { return error('${label} must be a number') }
 	if !(parsed >= 0) || parsed > config.max_dimension {
-		return error('${label} must be between 0 and 1000000')
+		return error('${label} must be between 0 and ${config.max_dimension}')
 	}
 	return parsed
 }
@@ -20,8 +20,8 @@ fn signed_dimension(value string, label string) !f64 {
 		return 0
 	}
 	parsed := strconv.atof64(value) or { return error('${label} must be a number') }
-	if math.abs(parsed) > 1000000 {
-		return error('${label} must be between -1000000 and 1000000')
+	if math.abs(parsed) > config.max_dimension {
+		return error('${label} must be between -${config.max_dimension} and ${config.max_dimension}')
 	}
 	return parsed
 }
@@ -32,8 +32,14 @@ fn class_spacing(class string, prefix string) string {
 		if !token.starts_with(marker) {
 			continue
 		}
-		spacing := strconv.atoi(token.all_after(marker)) or { return '' }
+		spacing := strconv.atoi(token.all_after(marker)) or {
+			logger := config.load().logger()
+			logger.warn('IUVEDCS0001', token)
+			return ''
+		}
 		if spacing < 0 || spacing > 12 {
+			logger := config.load().logger()
+			logger.warn('IUVEDCS0002', token)
 			return ''
 		}
 		return f64(spacing * 4).str()
@@ -96,6 +102,8 @@ fn safe_color(value string, fallback string) string {
 	if value.starts_with('#') && value.len in [4, 7, 9] {
 		for ch in value[1..] {
 			if !ch.is_hex_digit() {
+				logger := config.load().logger()
+				logger.warn('IUVEDSC0001', value)
 				return fallback
 			}
 		}
@@ -104,5 +112,7 @@ fn safe_color(value string, fallback string) string {
 	if value in ['none', 'white', 'black', 'red', 'blue', 'green', 'transparent'] {
 		return value
 	}
+	logger := config.load().logger()
+	logger.warn('IUVEDSC0002', value)
 	return fallback
 }

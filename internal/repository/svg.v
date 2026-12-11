@@ -1,11 +1,28 @@
 module repository
 
+import internal.config
 import internal.entity
 import math
 import strings
 
-pub fn render_svg(plan entity.Plan) !string {
+pub interface SVGRenderer {
+	render_svg(plan entity.Plan) !string
+}
+
+struct SVG_RENDERER {
+	config config.Configuration
+}
+
+pub fn init_svg_renderer(cfg config.Configuration) SVGRenderer {
+	return SVG_RENDERER{
+		config: cfg
+	}
+}
+
+pub fn (rcvr SVG_RENDERER) render_svg(plan entity.Plan) !string {
+	logger := rcvr.config.logger()
 	if plan.width <= 0 || plan.height <= 0 {
+		logger.error('IRSRS0001', 'width=${plan.width} height=${plan.height}')
 		return error('SVG dimensions must be positive')
 	}
 	mut out := strings.new_builder(2048)
@@ -14,6 +31,7 @@ pub fn render_svg(plan entity.Plan) !string {
 	write_visual_operations(mut out, plan.ops)
 	write_connection_labels(mut out, plan.ops)
 	out.write_string('</svg>\n')
+	logger.debug('IRSRS0002', 'operations=${plan.ops.len}')
 	return out.str()
 }
 

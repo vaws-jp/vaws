@@ -8,6 +8,6 @@ pub mut:
 	text     string
 }
 
-pub fn (node Node) attr(name string) string {
-	return node.attrs[name] or { '' }
+pub fn (rcvr Node) attr(name string) string {
+	return rcvr.attrs[name] or { '' }
 }

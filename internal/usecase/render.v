@@ -1,39 +1,63 @@
 module usecase
 
+import internal.config
 import internal.entity
 import internal.repository
 import internal.usecase.v1.engine
 
-pub fn render_svgs(source string, combine_frames bool, theme string) ![]entity.RenderedSVG {
-	return render_svgs_from(source, combine_frames, theme, '')
+pub interface RenderUsecase {
+	render_svgs_from(source string, combine_frames bool, theme string, base_dir string) ![]entity.RenderedSVG
+	validate_from(source string, theme string, base_dir string) !
 }
 
-pub fn render_svgs_from(source string, combine_frames bool, theme string, base_dir string) ![]entity.RenderedSVG {
-	document := engine.parse_document(source)!
-	plans := engine.build_plans_from(document, theme, base_dir)!
+struct RENDER_USECASE {
+	config config.Configuration
+	engine engine.Engine
+	svg    repository.SVGRenderer
+}
+
+pub fn init_render_usecase(cfg config.Configuration, diagram_engine engine.Engine,
+	svg repository.SVGRenderer) RenderUsecase {
+	return RENDER_USECASE{
+		config: cfg
+		engine: diagram_engine
+		svg:    svg
+	}
+}
+
+pub fn (rcvr RENDER_USECASE) render_svgs_from(source string, combine_frames bool, theme string,
+	base_dir string) ![]entity.RenderedSVG {
+	logger := rcvr.config.logger()
+	logger.debug('IURRSF0001', 'theme=${theme} combined=${combine_frames}')
+	document := rcvr.engine.parse_document(source)!
+	plans := rcvr.engine.build_plans_from(document, theme, base_dir)!
 	if combine_frames {
-		combined := engine.combine_plans(plans)!
-		return [
+		logger.debug('IURRSF0002', 'combining ${plans.len} frame(s)')
+		combined := rcvr.engine.combine_plans(plans)!
+		artifacts := [
 			entity.RenderedSVG{
-				content: repository.render_svg(combined)!
+				content: rcvr.svg.render_svg(combined)!
 			},
 		]
+		logger.debug('IURRSF0003', 'combined ${plans.len} frame(s)')
+		return artifacts
 	}
 	mut artifacts := []entity.RenderedSVG{}
 	for plan in plans {
+		logger.debug('IURRSF0004', plan.id)
 		artifacts << entity.RenderedSVG{
 			frame_id: plan.id
-			content:  repository.render_svg(plan)!
+			content:  rcvr.svg.render_svg(plan)!
 		}
 	}
+	logger.debug('IURRSF0005', '${artifacts.len} frame(s)')
 	return artifacts
 }
 
-pub fn validate(source string, theme string) ! {
-	validate_from(source, theme, '')!
-}
-
-pub fn validate_from(source string, theme string, base_dir string) ! {
-	document := engine.parse_document(source)!
-	engine.build_plans_from(document, theme, base_dir)!
+pub fn (rcvr RENDER_USECASE) validate_from(source string, theme string, base_dir string) ! {
+	logger := rcvr.config.logger()
+	logger.debug('IURVF0001', 'theme=${theme}')
+	document := rcvr.engine.parse_document(source)!
+	rcvr.engine.build_plans_from(document, theme, base_dir)!
+	logger.debug('IURVF0002')
 }

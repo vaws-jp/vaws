@@ -1,8 +1,9 @@
 module command
 
 import cli
+import internal.config
 
-fn init_command() cli.Command {
+fn init_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'init'
 		usage:         '[-o <directory>]'
@@ -16,22 +17,26 @@ fn init_command() cli.Command {
 				description: 'Output directory.'
 			},
 		])
-		execute:       execute_init
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_init(cmd, cfg)!
+		}
 	}
 }
 
-fn validate_command() cli.Command {
+fn validate_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'validate'
 		usage:         '<input.xml>'
 		description:   'Validate an XML diagram.'
 		disable_flags: true
 		flags:         command_flags([])
-		execute:       execute_validate
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_validate(cmd, cfg)!
+		}
 	}
 }
 
-fn diff_command() cli.Command {
+fn diff_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'diff'
 		usage:         '<before.xml> <after.xml> [options]'
@@ -50,48 +55,58 @@ fn diff_command() cli.Command {
 				description: 'Color theme (light or dark).'
 			},
 		])
-		execute:       execute_diff
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_diff(cmd, cfg)!
+		}
 	}
 }
 
-fn icon_command() cli.Command {
+fn icon_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'icon'
 		usage:         'search <query>'
 		description:   'Search the embedded AWS icon catalog.'
 		disable_flags: true
 		flags:         command_flags([])
-		execute:       execute_icon
-		commands:      [icon_search_command()]
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_icon(cmd, cfg)!
+		}
+		commands:      [icon_search_command(cfg)]
 	}
 }
 
-fn icon_search_command() cli.Command {
+fn icon_search_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'search'
 		usage:         '<query>'
 		description:   'Search icon IDs and names.'
 		disable_flags: true
 		flags:         command_flags([])
-		execute:       execute_icon_search
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_icon_search(cmd, cfg)!
+		}
 	}
 }
 
-fn help_command() cli.Command {
+fn help_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'help'
 		usage:         '[COMMAND ...]'
 		description:   'Print help for the application or a command.'
 		disable_flags: true
-		execute:       execute_help
+		execute:       fn [cfg] (cmd cli.Command) ! {
+			execute_help(cmd, cfg)!
+		}
 	}
 }
 
-fn version_command() cli.Command {
+fn version_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:        'version'
 		description: 'Print version information.'
-		execute:     execute_version
+		execute:     fn [cfg] (cmd cli.Command) ! {
+			execute_version(cmd, cfg)!
+		}
 	}
 }
 

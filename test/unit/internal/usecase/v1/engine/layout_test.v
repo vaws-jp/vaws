@@ -1,13 +1,14 @@
 module internal_tests
 
+import internal.config
 import internal.usecase.v1.engine
 
 fn test_layout_rectangle_in_frame() {
-	doc := engine.parse_document('<frame width="640" height="360"><rectangle id="api" title="API"/></frame>') or {
+	doc := engine_for_tests().parse_document('<frame width="640" height="360"><rectangle id="api" title="API"/></frame>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -20,11 +21,11 @@ fn test_layout_rectangle_in_frame() {
 }
 
 fn test_connection_and_combined_pages() {
-	doc := engine.parse_document('<vaws version="1"><frames><frame id="one" width="100" height="80"><rectangle id="a"/><rectangle id="b"/><connections><connection src="a" dst="b" kind="traffic"/></connections></frame><frame id="two" width="120" height="90"/></frames></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="1"><frames><frame id="one" width="100" height="80"><rectangle id="a"/><rectangle id="b"/><connections><connection src="a" dst="b" kind="traffic"/></connections></frame><frame id="two" width="120" height="90"/></frames></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'dark') or {
+	plans := engine_for_tests().build_plans(doc, 'dark') or {
 		assert false, err.msg()
 		return
 	}
@@ -36,7 +37,7 @@ fn test_connection_and_combined_pages() {
 	second_box := plans[0].ops.filter(it.id == 'b')[0]
 	assert line.y == first_box.y + first_box.height
 	assert line.y2 == second_box.y
-	combined := engine.combine_plans(plans) or {
+	combined := engine_for_tests().combine_plans(plans) or {
 		assert false, err.msg()
 		return
 	}
@@ -45,11 +46,11 @@ fn test_connection_and_combined_pages() {
 }
 
 fn test_ports_are_connection_endpoints() {
-	doc := engine.parse_document('<frame width="640" height="360"><rectangle id="api" title="API"><port id="api-out" side="right"/></rectangle><rectangle id="db" title="DB"><port id="db-in" side="left"/></rectangle><connections><connection src="api-out" dst="db-in"/></connections></frame>') or {
+	doc := engine_for_tests().parse_document('<frame width="640" height="360"><rectangle id="api" title="API"><port id="api-out" side="right"/></rectangle><rectangle id="db" title="DB"><port id="db-in" side="left"/></rectangle><connections><connection src="api-out" dst="db-in"/></connections></frame>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -58,11 +59,11 @@ fn test_ports_are_connection_endpoints() {
 }
 
 fn test_unanchored_ports_spread_along_their_side() {
-	doc := engine.parse_document('<frame width="200" height="120" padding="0"><rectangle id="api" width="100" height="80"><port id="lan" side="left" title="LAN"/><port id="mgmt" side="left" title="MGT"/></rectangle></frame>') or {
+	doc := engine_for_tests().parse_document('<frame width="200" height="120" padding="0"><rectangle id="api" width="100" height="80"><port id="lan" side="left" title="LAN"/><port id="mgmt" side="left" title="MGT"/></rectangle></frame>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -74,11 +75,11 @@ fn test_unanchored_ports_spread_along_their_side() {
 }
 
 fn test_inline_pipe_table_creates_cells() {
-	doc := engine.parse_document('<frame width="640" height="360"><table id="services">\n| Service | Role |\n| --- | --- |\n| API | Backend |\n</table></frame>') or {
+	doc := engine_for_tests().parse_document('<frame width="640" height="360"><table id="services">\n| Service | Role |\n| --- | --- |\n| API | Backend |\n</table></frame>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -89,11 +90,11 @@ fn test_inline_pipe_table_creates_cells() {
 }
 
 fn test_aws_group_and_item_render_as_assets() {
-	doc := engine.parse_document('<vaws version="1"><frames><frame width="640" height="360"><aws-cloud title="Cloud"><rectangle id="lambda" title="Compute"><port id="lambda-out" side="right"/></rectangle><item id="13" name="lambda-service"/></aws-cloud></frame></frames></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="1"><frames><frame width="640" height="360"><aws-cloud title="Cloud"><rectangle id="lambda" title="Compute"><port id="lambda-out" side="right"/></rectangle><item id="13" name="lambda-service"/></aws-cloud></frame></frames></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -103,11 +104,11 @@ fn test_aws_group_and_item_render_as_assets() {
 }
 
 fn test_csv_table_import_is_loaded_relative_to_input() {
-	doc := engine.parse_document('<vaws version="1"><frames><frame width="720" height="420"><table id="imported" src="table-imports.csv"/></frame></frames></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="1"><frames><frame width="720" height="420"><table id="imported" src="table-imports.csv"/></frame></frames></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans_from(doc, 'light', 'docs/src/examples/samples') or {
+	plans := engine_for_tests().build_plans_from(doc, 'light', 'docs/src/examples/samples') or {
 		assert false, err.msg()
 		return
 	}
@@ -115,11 +116,11 @@ fn test_csv_table_import_is_loaded_relative_to_input() {
 }
 
 fn test_v2_uses_weighted_layout_anchors_styles_and_direct_lines() {
-	doc := engine.parse_document('<vaws version="2"><frame width="360" height="200" padding="0"><row gap="20"><col span="3"><rectangle id="left"/></col><col weight="9"><rectangle id="right"/></col></row><connections><connection src="left" dst="right" kind="traffic" stroke-style="dotted" src-anchor="right-3" dst-anchor="left-2"/></connections><line x1="10" y1="20" x2="30" y2="40" kind="route" stroke-style="dashed"/></frame></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="200" padding="0"><row gap="20"><col span="3"><rectangle id="left"/></col><col weight="9"><rectangle id="right"/></col></row><connections><connection src="left" dst="right" kind="traffic" stroke-style="dotted" src-anchor="right-3" dst-anchor="left-2"/></connections><line x1="10" y1="20" x2="30" y2="40" kind="route" stroke-style="dashed"/></frame></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -142,11 +143,11 @@ fn test_v2_uses_weighted_layout_anchors_styles_and_direct_lines() {
 }
 
 fn test_v2_inherits_root_item_size_and_frame_padding() {
-	doc := engine.parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	plans := engine.build_plans(doc, 'light') or {
+	plans := engine_for_tests().build_plans(doc, 'light') or {
 		assert false, err.msg()
 		return
 	}
@@ -156,4 +157,8 @@ fn test_v2_inherits_root_item_size_and_frame_padding() {
 	assert item.icon_size == 24
 	assert item.offset_x == -2
 	assert item.offset_y == 3
+}
+
+fn engine_for_tests() engine.Engine {
+	return engine.init_engine(config.load())
 }

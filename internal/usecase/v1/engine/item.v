@@ -62,9 +62,11 @@ fn uses_item_grid_layout(node entity.Node) bool {
 fn layout_item_grid(children []entity.Node, x f64, y f64, width f64, height f64, theme string,
 	catalog entity.AssetCatalog, item_size f64, single_column bool, mut plan entity.Plan,
 	depth int) ! {
+	logger := config.load().logger()
 	if depth > config.max_diagram_nesting_depth {
 		return error('diagram nesting exceeds ${config.max_diagram_nesting_depth} levels')
 	}
+	logger.debug('IUVEILIG0001', 'items=${children.len} single_column=${single_column} width=${width}')
 	minimum_cell_width := math.max(config.default_item_grid_minimum_cell_width, item_size * config.default_item_grid_minimum_cell_scale)
 	columns := if single_column {
 		1

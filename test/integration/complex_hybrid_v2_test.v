@@ -1,7 +1,10 @@
 module integration_tests
 
 import os
+import internal.config
+import internal.repository
 import internal.usecase
+import internal.usecase.v1.engine
 
 fn test_upstream_v2_fixture_renders_with_shared_engine() {
 	fixture_path := 'test/integration/fixtures/complex-hybrid-architecture-v2.xml'
@@ -9,7 +12,9 @@ fn test_upstream_v2_fixture_renders_with_shared_engine() {
 		assert false, err.msg()
 		return
 	}
-	rendered := usecase.render_svgs_from(source, false, 'light', os.dir(fixture_path)) or {
+	cfg := config.load()
+	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
+	rendered := renderer.render_svgs_from(source, false, 'light', os.dir(fixture_path)) or {
 		assert false, err.msg()
 		return
 	}

@@ -7,6 +7,7 @@ import math
 fn layout_children(children []entity.Node, x f64, y f64, width f64, height f64, layout string,
 	gap f64, theme string, catalog entity.AssetCatalog, item_size f64, mut plan entity.Plan,
 	depth int) ! {
+	logger := config.load().logger()
 	if depth > config.max_diagram_nesting_depth {
 		return error('diagram nesting exceeds ${config.max_diagram_nesting_depth} levels')
 	}
@@ -15,10 +16,12 @@ fn layout_children(children []entity.Node, x f64, y f64, width f64, height f64, 
 		return
 	}
 	if layout in ['item-grid', 'item-grid-single'] {
+		logger.debug('IUVELLC0001', 'items=${visible.len} single=${layout == 'item-grid-single'}')
 		layout_item_grid(visible, x, y, width, height, theme, catalog, item_size, layout == 'item-grid-single', mut
 			plan, depth)!
 		return
 	}
+	logger.debug('IUVELLC0002', 'items=${visible.len} direction=${layout}')
 	layout_linear_children(visible, x, y, width, height, layout, gap, theme, catalog,
 		item_size, mut plan, depth)!
 }

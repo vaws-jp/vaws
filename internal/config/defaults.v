@@ -6,6 +6,7 @@ pub const default_init_directory = 'example'
 pub const default_output_format = 'svg'
 pub const default_render_output_path = 'output.svg'
 pub const default_markdown_output_path = ''
+pub const default_markdown_output_suffix = '.rendered.md'
 pub const default_diff_output_prefix = 'output'
 pub const default_frame_width = 960.0
 pub const default_frame_height = 540.0

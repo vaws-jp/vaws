@@ -5,8 +5,10 @@ import flag
 import internal.config
 import internal.controller
 
-fn execute_diff(cmd cli.Command) ! {
-	mut parser := new_flag_parser(cmd.args, 'vaws diff', 'Render added and removed diagram elements.',
+fn execute_diff(cmd cli.Command, cfg config.Configuration) ! {
+	logger := cfg.logger()
+	logger.info('ICDED0001', cmd.args.join(' '))
+	mut parser := init_flag_parser(cmd.args, 'vaws diff', 'Render added and removed diagram elements.',
 		'<before.xml> <after.xml> [-o output-prefix] [--theme light|dark]')
 	parser.limit_free_args_to_exactly(2)!
 	output := parser.string('output', `o`, config.default_diff_output_prefix, 'Output file prefix.',
@@ -15,7 +17,9 @@ fn execute_diff(cmd cli.Command) ! {
 	args := parser.finalize() or {
 		return error('usage: vaws diff <before.xml> <after.xml> [options]; ${err.msg()}')
 	}
-	paths := controller.diff_files(args[0], args[1], output, theme.to_lower_ascii())!
+	paths := controller.init_default_diff_controller(cfg).diff_files(args[0], args[1],
+		output, theme.to_lower_ascii())!
+	logger.info('ICDED0002', '${paths[0]}, ${paths[1]}')
 	println('removed: ${paths[0]}')
 	println('added: ${paths[1]}')
 }

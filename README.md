@@ -36,6 +36,12 @@ make test
 
 Run `make fmt` to format the V code.
 
+## Logging
+
+Logs are written to standard error by default. Set `VAWS_LOG_LEVEL` to `DEBUG`,
+`INFO`, `WARN`, `ERROR`, or `FATAL`; set `VAWS_LOG_FORMAT=json` for structured
+JSON logs. `VAWS_LOG_OUTPUT` can be `stderr`, `stdout`, or a file path.
+
 ## Documentation
 
 See the [XML DSL specification](docs/src/spec/overview.md) and
