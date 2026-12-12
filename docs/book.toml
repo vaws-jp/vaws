@@ -10,6 +10,7 @@ preferred-dark-theme = "navy"
 site-url = "/vaws/"
 git-repository-url = "https://github.com/vaws-jp/vaws"
 edit-url-template = "https://github.com/vaws-jp/vaws/edit/main/docs/src/{path}"
+additional-css = ["theme/mermaid-zoom.css"]
 additional-js = ["mermaid.min.js", "mermaid-init.js"]
 
 [preprocessor]

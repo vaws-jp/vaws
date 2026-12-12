@@ -13,9 +13,10 @@ cargo install mdbook
 cargo install mdbook-mermaid
 ```
 
-The checked-in `docs/book.toml` was initialized with
-`mdbook-mermaid install docs`. The Mermaid JavaScript assets are generated
-locally by that command and are ignored by Git.
+The checked-in `docs/book.toml` and `mermaid-init.js` were initialized with
+`mdbook-mermaid install docs`; `mermaid-init.js` is kept in Git with the
+diagram zoom controls. `mermaid.min.js` is generated locally by the installer
+and ignored by Git.
 
 ```sh
 mdbook-mermaid install docs

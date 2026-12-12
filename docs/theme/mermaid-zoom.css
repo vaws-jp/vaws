@@ -1,0 +1,34 @@
+.mermaid.vaws-mermaid-zoom {
+    max-width: 100%;
+    overflow: auto;
+    padding: 0.5rem;
+    white-space: normal;
+}
+
+.vaws-mermaid-controls {
+    display: flex;
+    gap: 0.35rem;
+    justify-content: flex-end;
+    margin-bottom: 0.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.vaws-mermaid-controls button {
+    background: var(--bg);
+    border: 1px solid var(--fg);
+    border-radius: 0.25rem;
+    color: var(--fg);
+    cursor: pointer;
+    padding: 0.2rem 0.55rem;
+}
+
+.mermaid.vaws-mermaid-zoom svg {
+    cursor: grab;
+    display: block;
+}
+
+.mermaid.vaws-mermaid-zoom svg.vaws-mermaid-dragging {
+    cursor: grabbing;
+}
