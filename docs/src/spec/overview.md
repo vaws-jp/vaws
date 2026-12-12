@@ -1,7 +1,7 @@
 # .xml Overview
 
-`.xml` is an XML DSL for diagrams. Every canonical language version uses a
-`<vaws>` envelope, document-wide data, and identified frames.
+`.xml` is an XML DSL for diagrams. The supported document root is a `<vaws>`
+envelope containing document-wide data and identified frames.
 
 ```xml
 <vaws version="1">
@@ -13,14 +13,10 @@
 </vaws>
 ```
 
-Historical root `<frame>` and `<frames>` documents remain compatible, but
-produce a warning recommending migration to `<vaws version="1">`. Omitting
-the version from the canonical envelope defaults to V1 with a warning. V2 uses
-`<vaws version="2">`; `<frame version="2">` and `<frames version="2">` are
-not valid V2 roots. V1 and V2 currently use the same parser, layout engine, and
-renderer so their shared authoring profile stays consistent. The upstream
-`<xaligo version="2">` root is accepted as a compatibility alias; `<vaws>`
-remains canonical.
+Use `<vaws version="1">` or `<vaws version="2">`. Omitting the version
+defaults to V1. Frame-level `version` is presentation metadata and does not
+select the DSL version. V1 and V2 use a shared parser, layout engine, and
+renderer.
 
 V2 deliberately retains the concise V1 authoring profile. Existing
 `<row>`/`<col>`, AWS group tags, numeric catalog items, ports, and
@@ -28,16 +24,16 @@ V2 deliberately retains the concise V1 authoring profile. Existing
 explicit `padding`, and direct `<line>` tags use that same layout and renderer.
 
 The root `version="1"` above selects the DSL. A non-empty `version` on an
-identified `<frame>` directly inside `<frames>` instead identifies that page's
-visible content revision and does not select another language. Page frames can
-also expose `title` and arbitrary key/value entries in a configurable
+identified `<frame>` identifies that page's visible content revision and does
+not select another language. Page frames can also expose `title` and arbitrary
+key/value entries in a configurable
 [frame metadata band](layout.md#frame-metadata).
 
 Important rules:
 
 - Layout coordinates use pixels.
-- An identified child frame is one SVG artifact or PPTX slide by default.
-  `--combine-frames` preserves the compatibility canvas or slide.
+- An identified child frame is one SVG artifact by default.
+  `--combine-frames` combines frames into one canvas.
 - Frame metadata is page-owned decoration inset from the selected logical frame
   edge and both row ends by its resolved `row-gap` (4 pixels by default). The
   same value separates wrapped rows. Its full-width reservation strip still
@@ -47,8 +43,8 @@ Important rules:
   pixels instead.
 - The origin is the upper-left of the rendered frame.
 - Positive `x` extends right and positive `y` extends down.
-- Connections must be direct children of `<frame>` or inside frame-level
-  `<connections>`.
+- Connections may be direct children of `<frame>` or a `<layer>`, or inside a
+  corresponding `<connections>` wrapper.
 - AWS group tags, `<rectangle>`, and `<port>` require non-empty unique IDs so
   they can be referenced by connectors.
 
@@ -57,9 +53,9 @@ a generic rectangle-and-text leaf. A tag with layout children is a generic
 group/container; an all-item child list uses the item grid. Unknown roots are
 never treated this way.
 
-V1 preserves several compatibility fallbacks: an empty `align` is omitted,
-malformed `align` warns and keeps the default for unsupported components, and
-unknown nested attributes are ignored. Invalid finite-number domains,
+V1 defines these validation behaviors: an empty `align` is omitted, malformed
+`align` warns and keeps the default for unsupported components, and unknown
+nested attributes are ignored. Invalid finite-number domains,
 `overflow`, `layout`, connection sides/anchors/styles/arrowheads, and
 render-option enums are errors. Recognized but unavailable modes report a
 not-implemented error rather than silently changing mode.
@@ -71,6 +67,7 @@ not part of the frozen V1 profile.
 
 For lookup tables, see the dedicated reference pages:
 
+- [Layers](layers.md)
 - [Icon Reference](../reference/icons/index.md)
 - [Arrow Reference](../reference/arrows/index.md)
 - [Frame and Border Reference](../reference/frames/index.md)

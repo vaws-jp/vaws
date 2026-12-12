@@ -2,10 +2,9 @@
 
 ## Page Frame
 
-Canonical documents place identified page frames inside
-`<vaws version="1"><frames>`. Historical root-frame syntax shown in older
-reference cards remains readable with a migration warning. Page-frame outlines
-are not drawn; the geometry remains the physical page and crop boundary.
+Documents place identified page frames inside
+`<vaws version="1"><frames>`. Page-frame outlines are not drawn; the geometry
+remains the physical page and crop boundary.
 Default SVG artifacts crop exactly to that rectangle; PPTX uses it as the
 logical slide content boundary.
 

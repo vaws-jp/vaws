@@ -1,14 +1,14 @@
 module controller
 
 import internal.config
-import internal.entity
 import os
 import internal.repository
 import internal.usecase
 import internal.usecase.v1.engine
+import internal.entity.request
 
 pub interface RenderController {
-	render_file(request entity.RenderRequest) ![]string
+	render_file(input request.RenderInput) ![]string
 	validate_file(input_path string, theme string) !
 }
 
@@ -29,18 +29,18 @@ pub fn init_default_render_controller(cfg config.Configuration) RenderController
 	return init_render_controller(cfg, render_usecase)
 }
 
-pub fn (rcvr RENDER_CONTROLLER) render_file(request entity.RenderRequest) ![]string {
+pub fn (rcvr RENDER_CONTROLLER) render_file(input request.RenderInput) ![]string {
 	logger := rcvr.config.logger()
-	logger.debug('ICRRF0001', 'input=${request.input_path} theme=${request.theme} combined=${request.combine_frames}')
-	source := os.read_file(request.input_path)!
-	artifacts := rcvr.usecase.render_svgs_from(entity.RenderRequest{
+	logger.debug('ICRRF0001', 'input=${input.input_path} theme=${input.theme} combined=${input.combine_frames}')
+	source := os.read_file(input.input_path)!
+	artifacts := rcvr.usecase.render_svgs_from(request.RenderInput{
 		source:         source
-		combine_frames: request.combine_frames
-		theme:          request.theme
-		base_dir:       os.dir(os.abs_path(request.input_path))
+		combine_frames: input.combine_frames
+		theme:          input.theme
+		base_dir:       os.dir(os.abs_path(input.input_path))
 	})!
 	mut written_paths := []string{}
-	if request.output_path == '-' {
+	if input.output_path == '-' {
 		logger.debug('ICRRF0002', 'streaming ${artifacts.len} SVG artifact(s)')
 		for artifact in artifacts {
 			print(artifact.content)
@@ -52,9 +52,9 @@ pub fn (rcvr RENDER_CONTROLLER) render_file(request entity.RenderRequest) ![]str
 			logger.debug('ICRRF0003', 'frame=${artifact.frame_id} index=${index + 1}/${artifacts.len}')
 		}
 		path := if artifacts.len == 1 {
-			request.output_path
+			input.output_path
 		} else {
-			frame_output_path(request.output_path, artifact.frame_id, index)
+			frame_output_path(input.output_path, artifact.frame_id, index)
 		}
 		os.write_file(path, artifact.content)!
 		logger.debug('ICRRF0004', path)

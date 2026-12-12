@@ -1,40 +1,43 @@
 module engine
 
 import internal.config
-import internal.entity
 import internal.global
 import math
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn (rcvr V1_ENGINE) build_plans_from_config(request entity.RenderRequest) ![]entity.Plan {
+fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common.Plan {
 	cfg := rcvr.config
 	logger := cfg.logger()
-	if request.theme !in ['light', 'dark'] {
-		logger.warn('IUVELBPFC0001', request.theme)
+	if input.theme !in ['light', 'dark'] {
+		logger.warn('IUVELBPFC0001', input.theme)
 		return error('theme must be light or dark')
 	}
-	mut normalized := request.document
-	if request.base_dir != '' {
-		logger.debug('IUVELBPFC0002', 'base directory=${request.base_dir}')
-		resolve_table_imports(mut normalized.root, request.base_dir)!
+	mut normalized := input.document
+	if input.base_dir != '' {
+		logger.debug('IUVELBPFC0002', 'base directory=${input.base_dir}')
+		resolve_table_imports(mut normalized.syntax, input.base_dir)!
+		normalized.semantic = analyze_document(normalized.syntax)!
 	}
-	mut frames := []entity.Node{}
-	collect_frames(normalized.root, mut frames)
+	mut frames := []ast.Node{}
+	collect_frames(normalized.syntax, mut frames)
 	if frames.len == 0 {
 		logger.warn('IUVELBPFC0003', 'document contains no frame')
 		return error('document does not contain a <frame>')
 	}
 	logger.debug('IUVELBPFC0004', '${frames.len}')
 	catalog := config.asset_catalog_with_config(cfg)
-	root_item_size := dimension(normalized.root.attr('item-size'), config.default_item_size,
+	root_item_size := dimension(normalized.syntax.attr('item-size'), config.default_item_size,
 		'item size') or {
 		logger.error('IUVELBPFC0005', err.msg())
 		return err
 	}
-	mut plans := []entity.Plan{}
+	mut plans := []common.Plan{}
 	for frame in frames {
-		plans << build_frame_plan(entity.LayoutContext{
+		plans << build_frame_plan(request.LayoutContext{
 			node:      frame
-			theme:     request.theme
+			theme:     input.theme
 			catalog:   catalog
 			item_size: root_item_size
 		}) or {
@@ -46,27 +49,27 @@ fn (rcvr V1_ENGINE) build_plans_from_config(request entity.RenderRequest) ![]ent
 	return plans
 }
 
-fn combine_plans_with_logger(plans []entity.Plan, logger global.LoggerInterface) !entity.Plan {
+fn combine_plans_with_logger(plans []common.Plan, logger global.LoggerInterface) !common.Plan {
 	if plans.len == 0 {
 		logger.warn('IUVELCPWL0001', 'no plans to combine')
 		return error('no frames to combine')
 	}
 	width, height := combined_plan_size(plans)
-	mut combined := entity.Plan{
+	mut combined := common.Plan{
 		theme:      plans[0].theme
 		width:      width
 		height:     height
 		background: plans[0].background
 	}
 	mut offset_y := 0.0
-	for plan in plans {
-		append_shifted_plan_ops(plan, offset_y, mut combined)
+	for index, plan in plans {
+		append_shifted_plan_ops(plan, offset_y, index, mut combined)
 		offset_y += plan.height + config.default_frame_spacing
 	}
 	return combined
 }
 
-fn combined_plan_size(plans []entity.Plan) (f64, f64) {
+fn combined_plan_size(plans []common.Plan) (f64, f64) {
 	mut width := 0.0
 	mut height := config.default_frame_spacing * f64(plans.len - 1)
 	for plan in plans {
@@ -76,18 +79,27 @@ fn combined_plan_size(plans []entity.Plan) (f64, f64) {
 	return width, height
 }
 
-fn append_shifted_plan_ops(plan entity.Plan, offset_y f64, mut combined entity.Plan) {
+fn append_shifted_plan_ops(plan common.Plan, offset_y f64, frame_index int, mut combined common.Plan) {
+	prefix := 'frame-${frame_index + 1}-${plan.id}'
+	for layer in plan.layers {
+		combined_layer := layer
+		combined_layer.id = '${prefix}-${layer.id}'
+		combined.layers << combined_layer
+	}
 	for op in plan.ops {
 		mut shifted := op
 		shifted.y += offset_y
 		if shifted.kind == 'line' {
 			shifted.y2 += offset_y
 		}
+		if op.layer_id != '' || op.kind != 'metadata_tag' {
+			shifted.layer_id = '${prefix}-${if op.layer_id != '' { op.layer_id } else { 'default' }}'
+		}
 		combined.ops << shifted
 	}
 }
 
-fn collect_frames(node entity.Node, mut frames []entity.Node) {
+fn collect_frames(node ast.Node, mut frames []ast.Node) {
 	if node.tag == 'frame' {
 		frames << node
 		return
@@ -97,16 +109,16 @@ fn collect_frames(node entity.Node, mut frames []entity.Node) {
 	}
 }
 
-fn build_frame_plan(request entity.LayoutContext) !entity.Plan {
-	frame := request.node
-	mut plan := init_frame_plan(frame, request.theme)!
+fn build_frame_plan(input request.LayoutContext) !common.Plan {
+	frame := input.node
+	mut plan := init_frame_plan(frame, input.theme)!
 	padding := dimension(frame.attr('padding'), config.default_frame_padding, 'frame padding')!
 	gap := dimension(frame.attr('gap'), config.default_layout_gap, 'frame gap')!
-	item_size := dimension(frame.attr('item-size'), request.item_size, 'item size')!
+	item_size := dimension(frame.attr('item-size'), input.item_size, 'item size')!
 	content_top := frame_content_top(frame, padding, mut plan)
-	context := entity.LayoutContext{
+	base_context := request.LayoutContext{
 		node:      frame
-		bounds:    entity.Bounds{
+		bounds:    common.Bounds{
 			x:      padding
 			y:      content_top
 			width:  plan.width - padding * 2
@@ -114,22 +126,81 @@ fn build_frame_plan(request entity.LayoutContext) !entity.Plan {
 		}
 		layout:    frame.attr('layout')
 		gap:       gap
-		theme:     request.theme
-		catalog:   request.catalog
+		theme:     input.theme
+		catalog:   input.catalog
 		item_size: item_size
 	}
-	layout_children(frame.children, context, mut plan)!
+	for layer_node in normalized_frame_layers(frame) {
+		display := analyze_display(layer_node)!
+		layout := if layer_node.attr('layout') != '' {
+			layer_node.attr('layout')
+		} else {
+			frame.attr('layout')
+		}
+		mut context := base_context
+		context.node = layer_node
+		context.layout = layout
+		first_op := plan.ops.len
+		layout_children(layer_node.children, context, mut plan)!
+		for index in first_op .. plan.ops.len {
+			plan.ops[index].layer_id = layer_node.attr('id')
+		}
+		plan.layers << common.DrawLayer{
+			Identity: common.Identity{
+				id:    layer_node.attr('id')
+				title: layer_node.attr('title')
+			}
+			Display:  display
+		}
+	}
 	layout_connections(frame, mut plan)!
 	return plan
 }
 
-fn init_frame_plan(frame entity.Node, theme string) !entity.Plan {
+fn normalized_frame_layers(frame ast.Node) []ast.Node {
+	mut explicit_layers := []ast.Node{}
+	mut direct_children := []ast.Node{}
+	for child in frame.children {
+		if child.tag == 'layer' {
+			explicit_layers << child
+		} else if child.tag !in ['metadata', 'data'] {
+			direct_children << child
+		}
+	}
+	if explicit_layers.len == 0 {
+		return [
+			ast.Node{
+				tag:      'layer'
+				attrs:    {
+					'id':     'default'
+					'layout': frame.attr('layout')
+				}
+				children: frame.children
+			},
+		]
+	}
+	mut layers := []ast.Node{}
+	if direct_children.len > 0 {
+		layers << ast.Node{
+			tag:      'layer'
+			attrs:    {
+				'id':     'default'
+				'layout': frame.attr('layout')
+			}
+			children: direct_children
+		}
+	}
+	layers << explicit_layers
+	return layers
+}
+
+fn init_frame_plan(frame ast.Node, theme string) !common.Plan {
 	width := dimension(frame.attr('width'), config.default_frame_width, 'frame width')!
 	height := dimension(frame.attr('height'), config.default_frame_height, 'frame height')!
 	if width <= 0 || height <= 0 {
 		return error('frame width and height must be positive')
 	}
-	return entity.Plan{
+	return common.Plan{
 		id:         frame.attr('id')
 		theme:      theme
 		width:      width
@@ -142,7 +213,7 @@ fn init_frame_plan(frame entity.Node, theme string) !entity.Plan {
 	}
 }
 
-fn frame_content_top(frame entity.Node, padding f64, mut plan entity.Plan) f64 {
+fn frame_content_top(frame ast.Node, padding f64, mut plan common.Plan) f64 {
 	has_metadata := frame.attr('title') != '' || frame.attr('version') != ''
 	if !has_metadata {
 		return padding
@@ -153,7 +224,7 @@ fn frame_content_top(frame entity.Node, padding f64, mut plan entity.Plan) f64 {
 			continue
 		}
 		tag_width := math.max(40.0, f64(value.len) * 7 + 16)
-		plan.ops << entity.DrawOp{
+		plan.ops << common.DrawOp{
 			kind:       'metadata_tag'
 			label:      value
 			x:          tag_x

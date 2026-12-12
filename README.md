@@ -1,6 +1,6 @@
 # vaws
 
-A Diagram-as-Code tool for AWS architecture diagrams, written in V.
+A declarative Diagram-as-Code engine written in V, with AWS architecture support.
 
 ![A V monk with an AWS cloud in the background](docs/assets/vaws.png)
 
@@ -12,14 +12,15 @@ A Diagram-as-Code tool for AWS architecture diagrams, written in V.
 - Multiple frames, basic shapes, container layouts, AWS group frames, port/ID connections, and light/dark themes.
 - Render `<item>` elements by catalog ID using AWS Architecture Icons.
 - Search AWS service icons with `vaws icon search <query>`.
-- Basic rendering of inline pipe tables and relative-path CSV/TSV imports.
+- GFM Markdown tables (including alignment) and relative-path CSV/TSV imports.
 - Generate SVG diffs for additions, removals, and changes by ID with `diff`.
 - Convert fenced XML diagrams in Markdown to SVG and embed them with `render markdown`.
 - Process V1/V2 XML profiles with a shared layout and rendering engine.
 
 ## Development
 
-V 0.4.12 or later is required.
+V 0.5.3 or later is required. The current build and tests are verified with
+upstream `weekly.2026.50` (the latest release checked for this change).
 The application version is stored in `VERSION` in `X.X.X` format and embedded in the executable at build time.
 
 ```sh
@@ -44,5 +45,8 @@ JSON logs. `VAWS_LOG_OUTPUT` can be `stderr`, `stdout`, or a file path.
 
 ## Documentation
 
-See the [XML DSL specification](docs/src/spec/overview.md) and
-[examples](docs/src/examples/index.md).
+Build the mdBook site with `mdbook-mermaid install docs && mdbook build docs`.
+Pushing to `main` publishes it to
+[GitHub Pages](https://vaws-jp.github.io/vaws/). See the [XML DSL
+specification](docs/src/spec/overview.md), [examples](docs/src/examples/index.md),
+and [internal architecture](docs/src/architecture/index.md).

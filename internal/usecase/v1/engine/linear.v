@@ -1,10 +1,12 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn layout_children(children []entity.Node, ctx entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_children(children []ast.Node, ctx request.LayoutContext, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	if ctx.depth > config.max_diagram_nesting_depth {
 		return error('diagram nesting exceeds ${config.max_diagram_nesting_depth} levels')
@@ -24,11 +26,11 @@ fn layout_children(children []entity.Node, ctx entity.LayoutContext, mut plan en
 	layout_linear_children(visible, ctx, mut plan)!
 }
 
-fn visible_layout_children(children []entity.Node) []entity.Node {
-	mut visible := []entity.Node{}
+fn visible_layout_children(children []ast.Node) []ast.Node {
+	mut visible := []ast.Node{}
 	for child in children {
 		if child.tag in ['data', 'metadata', 'connections', 'connection', 'line', 'port', 'frame',
-			'frames', 'vaws', 'xaligo'] {
+			'frames', 'vaws'] {
 			continue
 		}
 		visible << child
@@ -36,7 +38,7 @@ fn visible_layout_children(children []entity.Node) []entity.Node {
 	return visible
 }
 
-fn layout_linear_children(children []entity.Node, ctx entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_linear_children(children []ast.Node, ctx request.LayoutContext, mut plan common.Plan) ! {
 	is_horizontal := ctx.layout == 'horizontal' || ctx.layout == 'row'
 	gap_size := if children.len == 1 { 0.0 } else { ctx.gap }
 	weights, fixed_total, flexible_weight_total := measure_layout_children(children, ctx)!
@@ -56,7 +58,7 @@ fn layout_linear_children(children []entity.Node, ctx entity.LayoutContext, mut 
 		}
 		child_width, child_height := layout_child_dimensions(child, allocated_size, ctx)!
 		mut child_context := ctx
-		child_context.bounds = entity.Bounds{
+		child_context.bounds = common.Bounds{
 			x:      cursor_x
 			y:      cursor_y
 			width:  child_width
@@ -77,7 +79,7 @@ fn layout_linear_children(children []entity.Node, ctx entity.LayoutContext, mut 
 	}
 }
 
-fn measure_layout_children(children []entity.Node, ctx entity.LayoutContext) !([]f64, f64, f64) {
+fn measure_layout_children(children []ast.Node, ctx request.LayoutContext) !([]f64, f64, f64) {
 	is_horizontal := ctx.layout == 'horizontal' || ctx.layout == 'row'
 	gap_size := if children.len == 1 { 0.0 } else { ctx.gap }
 	mut fixed_total := gap_size * f64(children.len - 1)
@@ -112,7 +114,7 @@ fn measure_layout_children(children []entity.Node, ctx entity.LayoutContext) !([
 	return weights, fixed_total, flexible_weight_total
 }
 
-fn group_header_overhang(node entity.Node, catalog entity.AssetCatalog) f64 {
+fn group_header_overhang(node ast.Node, catalog common.AssetCatalog) f64 {
 	if !is_container_node(node) || node.tag in ['container', 'row', 'col'] {
 		return 0
 	}
@@ -132,7 +134,7 @@ fn group_header_overhang(node entity.Node, catalog entity.AssetCatalog) f64 {
 	return 0
 }
 
-fn layout_top_overhang(node entity.Node, catalog entity.AssetCatalog) !f64 {
+fn layout_top_overhang(node ast.Node, catalog common.AssetCatalog) !f64 {
 	own_overhang := group_header_overhang(node, catalog)
 	if own_overhang > 0 || !is_container_node(node) {
 		return own_overhang
@@ -153,7 +155,7 @@ fn layout_top_overhang(node entity.Node, catalog entity.AssetCatalog) !f64 {
 	return math.max(0.0, children_overhang - container_padding(node)!)
 }
 
-fn layout_child_dimensions(child entity.Node, size f64, ctx entity.LayoutContext) !(f64, f64) {
+fn layout_child_dimensions(child ast.Node, size f64, ctx request.LayoutContext) !(f64, f64) {
 	is_horizontal := ctx.layout == 'horizontal' || ctx.layout == 'row'
 	requested_main_size := if is_horizontal { child.attr('width') } else { child.attr('height') }
 	main_size := if requested_main_size != '' {

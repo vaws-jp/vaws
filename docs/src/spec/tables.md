@@ -5,7 +5,7 @@ V1 supports general data tables inside a frame. A table is different from the
 
 ## Pipe syntax
 
-Use a GFM-like header, separator, and data rows:
+Use a GFM header, separator, and data rows:
 
 ```xml
 <table id="services" title="Services">
@@ -16,9 +16,26 @@ Use a GFM-like header, separator, and data rows:
 </table>
 ```
 
-Separator colons select left, center, or right alignment. Every row must have
-the same number of cells. Cell text is plain text; escape a literal pipe as
-`\|`.
+The V standard library's `x.markdown` GFM AST parser reads the table and
+provides column alignment. XML text and CDATA use the same conversion. Common
+XML indentation is removed before parsing, so fenced code-block indentation
+does not accidentally change the table. The application requires V 0.5.3 or
+later for this standard-library module and for XML text/CDATA source-order
+preservation.
+
+Separator colons select left, center, or right alignment. GFM handles escaped
+pipe characters, Unicode, and empty cells. Markdown tables, tagged XML rows,
+and CSV/TSV imports are normalized into the same row/cell layout path.
+
+CDATA is also supported for table content:
+
+```xml
+<table id="services" format="markdown"><![CDATA[
+  | Service | Description |
+  |:--------|:-----------:|
+  | EC2     | 日本語       |
+]]></table>
+```
 
 ## Colors and fonts
 

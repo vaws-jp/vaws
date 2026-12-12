@@ -1,10 +1,10 @@
 module icon
 
 import internal.config
-import internal.entity
+import internal.entity.response
 
 pub interface IconRepository {
-	search(query string) []entity.IconEntry
+	search(query string) []response.IconEntry
 }
 
 struct ICON_REPOSITORY {
@@ -17,17 +17,17 @@ pub fn init_icon_repository(cfg config.Configuration) IconRepository {
 	}
 }
 
-pub fn (rcvr ICON_REPOSITORY) search(query string) []entity.IconEntry {
+pub fn (rcvr ICON_REPOSITORY) search(query string) []response.IconEntry {
 	rcvr.config.logger().debug('IRICS0001', 'query=${query}')
 	normalized := query.to_lower_ascii()
 	catalog := config.asset_catalog_with_config(rcvr.config).service_icons
 	mut ids := catalog.keys()
 	ids.sort()
-	mut matches := []entity.IconEntry{}
+	mut matches := []response.IconEntry{}
 	for id in ids {
 		name := catalog[id].name
 		if normalized == '' || id == normalized || name.to_lower_ascii().contains(normalized) {
-			matches << entity.IconEntry{
+			matches << response.IconEntry{
 				id:   id
 				name: name
 			}

@@ -1,19 +1,21 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn layout_item_node(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_item_node(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
 	service_id := node.attr('id')
 	icon := context.catalog.service_icons[service_id] or {
-		entity.ServiceIcon{
+		common.ServiceIcon{
 			name: 'Service ${service_id}'
 		}
 	}
 	item_id := if node.attr('name') != '' { node.attr('name') } else { service_id }
 	label := item_node_label(node, service_id, icon)
-	plan.ops << entity.DrawOp{
+	plan.ops << common.DrawOp{
 		kind:           'item'
 		id:             if service_id != '' { service_id } else { item_id }
 		endpoint_alias: if item_id != service_id { item_id } else { '' }
@@ -32,7 +34,7 @@ fn layout_item_node(node entity.Node, context entity.LayoutContext, mut plan ent
 	}
 }
 
-fn item_node_label(node entity.Node, service_id string, icon entity.ServiceIcon) string {
+fn item_node_label(node ast.Node, service_id string, icon common.ServiceIcon) string {
 	if icon.data_uri != '' {
 		return display_item_label(service_id, icon.name)
 	}
@@ -42,7 +44,7 @@ fn item_node_label(node entity.Node, service_id string, icon entity.ServiceIcon)
 	return icon.name
 }
 
-fn uses_item_grid_layout(node entity.Node) bool {
+fn uses_item_grid_layout(node ast.Node) bool {
 	if node.children.len == 0 {
 		return false
 	}
@@ -58,7 +60,7 @@ fn uses_item_grid_layout(node entity.Node) bool {
 	return true
 }
 
-fn layout_item_grid(children []entity.Node, ctx entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_item_grid(children []ast.Node, ctx request.LayoutContext, mut plan common.Plan) ! {
 	context := ctx
 	single_column := context.single_column
 	logger := config.load().logger()
@@ -92,7 +94,7 @@ fn layout_item_grid(children []entity.Node, ctx entity.LayoutContext, mut plan e
 		row := index / columns
 		cell_x := context.bounds.x + column_spacing * f64(column + 1) - cell_width / 2
 		mut child_context := context
-		child_context.bounds = entity.Bounds{
+		child_context.bounds = common.Bounds{
 			x:      cell_x
 			y:      start_y + f64(row) * row_height
 			width:  cell_width

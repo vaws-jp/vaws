@@ -3,7 +3,7 @@
   the typed generic engine model. V2 routing chooses bends automatically, so
   the V1-only manual <bend>/<bends> hints are intentionally omitted here.
 -->
-<xaligo version="2">
+<vaws version="2">
   <frames>
     <frame id="complex-hybrid-architecture"
            title="Complex Hybrid Architecture"
@@ -171,4 +171,4 @@
       </connections>
     </frame>
   </frames>
-</xaligo>
+</vaws>

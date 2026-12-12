@@ -1,17 +1,17 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
 import strconv
+import internal.entity.model.common
 
-fn connection_point(box entity.Bounds, side string, anchor string, other entity.Point) !entity.Point {
+fn connection_point(box common.Bounds, side string, anchor string, other common.Point) !common.Point {
 	resolved_side := resolve_connection_side(box, side, anchor, other)!
 	pos := connection_anchor_position(anchor)!
 	return point_on_bounds(box, resolved_side, pos)
 }
 
-fn resolve_connection_side(box entity.Bounds, side string, anchor string, other entity.Point) !string {
+fn resolve_connection_side(box common.Bounds, side string, anchor string, other common.Point) !string {
 	logger := config.load().logger()
 	mut resolved := side
 	if anchor != '' {
@@ -26,7 +26,7 @@ fn resolve_connection_side(box entity.Bounds, side string, anchor string, other 
 			resolved = parts[0]
 		}
 	}
-	center := entity.Point{
+	center := common.Point{
 		x: box.x + box.width / 2
 		y: box.y + box.height / 2
 	}
@@ -52,28 +52,28 @@ fn connection_anchor_position(anchor_text string) !f64 {
 	return anchor_position(anchor_text)
 }
 
-fn point_on_bounds(box entity.Bounds, side string, anchor f64) !entity.Point {
+fn point_on_bounds(box common.Bounds, side string, anchor f64) !common.Point {
 	return match side {
 		'left' {
-			entity.Point{
+			common.Point{
 				x: box.x
 				y: box.y + box.height * anchor
 			}
 		}
 		'right' {
-			entity.Point{
+			common.Point{
 				x: box.x + box.width
 				y: box.y + box.height * anchor
 			}
 		}
 		'top' {
-			entity.Point{
+			common.Point{
 				x: box.x + box.width * anchor
 				y: box.y
 			}
 		}
 		'bottom' {
-			entity.Point{
+			common.Point{
 				x: box.x + box.width * anchor
 				y: box.y + box.height
 			}

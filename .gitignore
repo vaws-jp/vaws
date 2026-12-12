@@ -2,4 +2,7 @@
 /bin/native/
 /node_modules/
 /output/
+/docs/book/
+/docs/mermaid.min.js
+/docs/mermaid-init.js
 .DS_Store

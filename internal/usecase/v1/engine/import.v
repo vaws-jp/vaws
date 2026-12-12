@@ -2,10 +2,10 @@ module engine
 
 import internal.config
 import encoding.csv
-import internal.entity
 import os
+import internal.entity.model.ast
 
-fn resolve_table_imports(mut node entity.Node, base_dir string) ! {
+fn resolve_table_imports(mut node ast.Node, base_dir string) ! {
 	logger := config.load().logger()
 	for index in 0 .. node.children.len {
 		if node.children[index].tag == 'table' && node.children[index].attr('src') != '' {
@@ -23,7 +23,7 @@ fn resolve_table_imports(mut node entity.Node, base_dir string) ! {
 	}
 }
 
-fn import_table_rows(source_path string, base_dir string) ![]entity.Node {
+fn import_table_rows(source_path string, base_dir string) ![]ast.Node {
 	logger := config.load().logger()
 	logger.debug('IUVEIITR0001', source_path)
 	if os.is_abs_path(source_path) || source_path.split(os.path_separator).contains('..') {
@@ -56,14 +56,14 @@ fn table_delimiter(source_path string) !u8 {
 	return error('only CSV and TSV table imports are supported')
 }
 
-fn table_rows_to_nodes(rows [][]string) []entity.Node {
-	mut nodes := []entity.Node{}
+fn table_rows_to_nodes(rows [][]string) []ast.Node {
+	mut nodes := []ast.Node{}
 	for row_index, row in rows {
-		mut row_node := entity.Node{
+		mut row_node := ast.Node{
 			tag: if row_index == 0 { 'header' } else { 'row' }
 		}
 		for value in row {
-			row_node.children << entity.Node{
+			row_node.children << ast.Node{
 				tag:  'cell'
 				text: value
 			}

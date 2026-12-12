@@ -1,10 +1,12 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn layout_container_node(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_container_node(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
 	padding := container_padding(node)!
 	gap := dimension(node.attr('gap'), config.default_layout_gap, 'container gap')!
 	layout := container_layout(node)
@@ -19,7 +21,7 @@ fn layout_container_node(node entity.Node, context entity.LayoutContext, mut pla
 	layout_container_children(container_context, mut plan)!
 }
 
-fn container_padding(node entity.Node) !f64 {
+fn container_padding(node ast.Node) !f64 {
 	padding_text := if node.attr('padding') != '' {
 		node.attr('padding')
 	} else {
@@ -41,7 +43,7 @@ fn container_padding(node entity.Node) !f64 {
 	return dimension(padding_text, default_node_padding, 'container padding')
 }
 
-fn layout_container_children(context entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_container_children(context request.LayoutContext, mut plan common.Plan) ! {
 	node := context.node
 	header_inside := group_header_overhang(node, context.catalog)
 	child_overhang := children_top_overhang(node, context.catalog)!
@@ -51,7 +53,7 @@ fn layout_container_children(context entity.LayoutContext, mut plan entity.Plan)
 		header_inside + context.padding
 	}
 	mut child_context := context
-	child_context.bounds = entity.Bounds{
+	child_context.bounds = common.Bounds{
 		x:      context.bounds.x + context.padding
 		y:      context.bounds.y + top_inset
 		width:  math.max(0.0, context.bounds.width - context.padding * 2)
@@ -61,7 +63,7 @@ fn layout_container_children(context entity.LayoutContext, mut plan entity.Plan)
 	layout_children(node.children, child_context, mut plan)!
 }
 
-fn children_top_overhang(node entity.Node, catalog entity.AssetCatalog) !f64 {
+fn children_top_overhang(node ast.Node, catalog common.AssetCatalog) !f64 {
 	children := visible_layout_children(node.children)
 	if children.len == 0 {
 		return 0
@@ -76,7 +78,7 @@ fn children_top_overhang(node entity.Node, catalog entity.AssetCatalog) !f64 {
 	return layout_top_overhang(children[0], catalog)!
 }
 
-fn container_layout(node entity.Node) string {
+fn container_layout(node ast.Node) string {
 	if node.tag == 'row' {
 		return 'horizontal'
 	}
@@ -89,11 +91,11 @@ fn container_layout(node entity.Node) string {
 	return node.attr('layout')
 }
 
-fn append_group_op(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
+fn append_group_op(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	group_style := context.catalog.group_styles[node.tag] or {
 		logger.debug('IUVECAGO0001', node.tag)
-		entity.GroupStyle{
+		common.GroupStyle{
 			stroke:     if context.theme == 'dark' { '#667085' } else { '#98A2B3' }
 			line_style: 'dashed'
 		}
@@ -102,7 +104,7 @@ fn append_group_op(node entity.Node, context entity.LayoutContext, mut plan enti
 	if icon := context.catalog.service_icons[node.attr('icon-id')] {
 		group_icon_data = icon.data_uri
 	}
-	plan.ops << entity.DrawOp{
+	plan.ops << common.DrawOp{
 		kind:      'group'
 		id:        node.attr('id')
 		label:     node.attr('title')

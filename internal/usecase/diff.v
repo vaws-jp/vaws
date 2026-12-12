@@ -1,12 +1,14 @@
 module usecase
 
 import internal.config
-import internal.entity
 import internal.repository
 import internal.usecase.v1.engine
+import internal.entity.request
+import internal.entity.response
+import internal.entity.model.common
 
 pub interface DiffUsecase {
-	diff_svg_from(request entity.DiffRequest) !entity.DiffImages
+	diff_svg_from(input request.DiffInput) !response.DiffImages
 }
 
 struct DIFF_USECASE {
@@ -24,20 +26,20 @@ pub fn init_diff_usecase(cfg config.Configuration, diagram_engine engine.Engine,
 	}
 }
 
-pub fn (rcvr DIFF_USECASE) diff_svg_from(request entity.DiffRequest) !entity.DiffImages {
+pub fn (rcvr DIFF_USECASE) diff_svg_from(input request.DiffInput) !response.DiffImages {
 	logger := rcvr.config.logger()
-	logger.debug('IUDDSF0001', 'theme=${request.theme}')
-	before_document := rcvr.engine.parse_document(request.before)!
-	after_document := rcvr.engine.parse_document(request.after)!
-	before_plans := rcvr.engine.build_plans_from(entity.RenderRequest{
+	logger.debug('IUDDSF0001', 'theme=${input.theme}')
+	before_document := rcvr.engine.parse_document(input.before)!
+	after_document := rcvr.engine.parse_document(input.after)!
+	before_plans := rcvr.engine.build_plans_from(request.RenderInput{
 		document: before_document
-		theme:    request.theme
-		base_dir: request.before_dir
+		theme:    input.theme
+		base_dir: input.before_dir
 	})!
-	after_plans := rcvr.engine.build_plans_from(entity.RenderRequest{
+	after_plans := rcvr.engine.build_plans_from(request.RenderInput{
 		document: after_document
-		theme:    request.theme
-		base_dir: request.after_dir
+		theme:    input.theme
+		base_dir: input.after_dir
 	})!
 	mut before_plan := rcvr.single_or_combined_plan(before_plans)!
 	mut after_plan := rcvr.single_or_combined_plan(after_plans)!
@@ -47,13 +49,13 @@ pub fn (rcvr DIFF_USECASE) diff_svg_from(request entity.DiffRequest) !entity.Dif
 	after_plan.ops = added_or_changed_ops(after_plan.ops, before_by_id)
 	logger.debug('IUDDSF0002', 'removed=${before_plan.ops.len} added=${after_plan.ops.len}')
 	logger.debug('IUDDSF0003')
-	return entity.DiffImages{
+	return response.DiffImages{
 		removed_svg: rcvr.svg.render_svg(before_plan)!
 		added_svg:   rcvr.svg.render_svg(after_plan)!
 	}
 }
 
-fn (rcvr DIFF_USECASE) single_or_combined_plan(plans []entity.Plan) !entity.Plan {
+fn (rcvr DIFF_USECASE) single_or_combined_plan(plans []common.Plan) !common.Plan {
 	logger := rcvr.config.logger()
 	if plans.len == 1 {
 		logger.debug('IUDSOCP0001', 'using single-frame plan')
@@ -63,8 +65,8 @@ fn (rcvr DIFF_USECASE) single_or_combined_plan(plans []entity.Plan) !entity.Plan
 	return rcvr.engine.combine_plans(plans)
 }
 
-fn draw_ops_by_id(ops []entity.DrawOp) map[string]entity.DrawOp {
-	mut by_id := map[string]entity.DrawOp{}
+fn draw_ops_by_id(ops []common.DrawOp) map[string]common.DrawOp {
+	mut by_id := map[string]common.DrawOp{}
 	for op in ops {
 		if op.id != '' {
 			by_id[op.id] = op
@@ -73,8 +75,8 @@ fn draw_ops_by_id(ops []entity.DrawOp) map[string]entity.DrawOp {
 	return by_id
 }
 
-fn removed_or_changed_ops(before_ops []entity.DrawOp, after_by_id map[string]entity.DrawOp) []entity.DrawOp {
-	mut result := []entity.DrawOp{}
+fn removed_or_changed_ops(before_ops []common.DrawOp, after_by_id map[string]common.DrawOp) []common.DrawOp {
+	mut result := []common.DrawOp{}
 	for op in before_ops {
 		if op.id == '' || op.kind == 'line' {
 			continue
@@ -90,8 +92,8 @@ fn removed_or_changed_ops(before_ops []entity.DrawOp, after_by_id map[string]ent
 	return result
 }
 
-fn added_or_changed_ops(after_ops []entity.DrawOp, before_by_id map[string]entity.DrawOp) []entity.DrawOp {
-	mut result := []entity.DrawOp{}
+fn added_or_changed_ops(after_ops []common.DrawOp, before_by_id map[string]common.DrawOp) []common.DrawOp {
+	mut result := []common.DrawOp{}
 	for op in after_ops {
 		if op.id == '' || op.kind == 'line' {
 			continue
@@ -107,12 +109,12 @@ fn added_or_changed_ops(after_ops []entity.DrawOp, before_by_id map[string]entit
 	return result
 }
 
-fn same_draw_op(a entity.DrawOp, b entity.DrawOp) bool {
+fn same_draw_op(a common.DrawOp, b common.DrawOp) bool {
 	return a.kind == b.kind && a.label == b.label && a.x == b.x && a.y == b.y && a.width == b.width
 		&& a.height == b.height && a.fill == b.fill && a.stroke == b.stroke
 }
 
-fn highlight_diff_op(op entity.DrawOp, fill string, stroke string) entity.DrawOp {
+fn highlight_diff_op(op common.DrawOp, fill string, stroke string) common.DrawOp {
 	mut highlighted := op
 	highlighted.fill = fill
 	highlighted.stroke = stroke

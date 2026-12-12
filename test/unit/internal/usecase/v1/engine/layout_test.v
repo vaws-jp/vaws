@@ -1,8 +1,9 @@
 module internal_tests
 
 import internal.config
-import internal.entity
 import internal.usecase.v1.engine
+import internal.entity.request
+import internal.entity.model.ast
 
 fn test_layout_rectangle_in_frame() {
 	doc := engine_for_tests().parse_document('<frame width="640" height="360"><rectangle id="api" title="API"/></frame>') or {
@@ -139,6 +140,59 @@ fn test_inline_pipe_table_creates_cells() {
 	assert plans[0].ops[3].label == 'Backend'
 }
 
+fn test_markdown_table_supports_cdata_indent_unicode_escaping_and_alignment() {
+	doc := engine_for_tests().parse_document('<frame width="720" height="420"><table id="services" format="markdown"><![CDATA[\n      | Service | Description | Count |\n      |:--------|:-----------:|------:|\n      | EC2     | 日本語       | 2     |\n      | RDS     | A \\| B       |       |\n    ]]></table></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	cells := plans[0].ops.filter(it.kind == 'rect')
+	assert cells.len == 9
+	assert cells[0].label == 'Service'
+	assert cells[1].label == 'Description'
+	assert cells[2].label == 'Count'
+	assert cells[3].label == 'EC2'
+	assert cells[4].label == '日本語'
+	assert cells[7].label == 'A | B'
+	assert cells[8].label == ''
+	assert cells[0].text_align == 'start'
+	assert cells[1].text_align == 'center'
+	assert cells[2].text_align == 'end'
+}
+
+fn test_markdown_table_normalizes_to_typed_table_columns_and_rows() {
+	doc := engine_for_tests().parse_document('<frame><table id="catalog"><![CDATA[\n| 名前 | 件数 |\n|:-----|-----:|\n| 東京 | 3 |\n]]></table></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	element := doc.semantic.frames[0].layers[0].children[0]
+	match element {
+		ast.Table {
+			assert element.columns.len == 2
+			assert element.columns[0].align == .start
+			assert element.columns[1].align == .end
+			assert element.rows.len == 2
+			assert element.rows[0].kind == .header
+			assert element.rows[1].cells[0].children.len == 1
+			text := element.rows[1].cells[0].children[0]
+			match text {
+				ast.Text {
+					assert text.content == '東京'
+				}
+				else {
+					assert false, 'expected a typed Text cell child'
+				}
+			}
+		}
+		else {
+			assert false, 'expected a typed Table'
+		}
+	}
+}
+
 fn test_aws_group_and_item_render_as_assets() {
 	doc := engine_for_tests().parse_document('<vaws version="1"><frames><frame width="640" height="360"><aws-cloud title="Cloud"><rectangle id="lambda" title="Compute"><port id="lambda-out" side="right"/></rectangle><item id="13" name="lambda-service"/></aws-cloud></frame></frames></vaws>') or {
 		assert false, err.msg()
@@ -158,7 +212,7 @@ fn test_csv_table_import_is_loaded_relative_to_input() {
 		assert false, err.msg()
 		return
 	}
-	plans := engine_for_tests().build_plans_from(entity.RenderRequest{
+	plans := engine_for_tests().build_plans_from(request.RenderInput{
 		document: doc
 		theme:    'light'
 		base_dir: 'docs/src/examples/samples'
@@ -211,6 +265,63 @@ fn test_v2_inherits_root_item_size_and_frame_padding() {
 	assert item.icon_size == 24
 	assert item.offset_x == -2
 	assert item.offset_y == 3
+}
+
+fn test_explicit_layers_keep_visibility_and_cross_layer_connections() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame id="f" width="360" height="200" padding="0"><layer id="network" z-index="10"><rectangle id="source" width="80" height="60"/></layer><layer id="resources" z-index="20" opacity="0.75"><rectangle id="target" width="80" height="60"/></layer><layer id="traffic" z-index="30" visible="false"><connections><connection id="route" src="source" dst="target"/></connections></layer></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	plan := plans[0]
+	assert plan.layers.len == 3
+	assert plan.layers[0].id == 'network'
+	assert plan.layers[1].id == 'resources'
+	assert plan.layers[2].id == 'traffic'
+	assert plan.layers[1].opacity == 0.75
+	assert !plan.layers[2].visible
+	assert plan.ops.any(it.id == 'source' && it.layer_id == 'network')
+	assert plan.ops.any(it.id == 'target' && it.layer_id == 'resources')
+	assert plan.ops.any(it.kind == 'line' && it.layer_id == 'traffic')
+	assert plan.ops.any(it.kind == 'line' && it.layer_id == 'traffic')
+}
+
+fn test_explicit_and_implicit_layers_are_normalized_without_changing_layout() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame id="f" width="320" height="180" padding="0"><rectangle id="legacy"/><layer id="named"><rectangle id="layered"/></layer></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	assert doc.semantic.frames[0].layers.len == 2
+	assert doc.semantic.frames[0].layers[0].id == 'default'
+	assert doc.semantic.frames[0].layers[1].id == 'named'
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].layers[0].id == 'default'
+	assert plans[0].layers[1].id == 'named'
+	assert plans[0].ops.any(it.id == 'legacy' && it.layer_id == 'default')
+	assert plans[0].ops.any(it.id == 'layered' && it.layer_id == 'named')
+}
+
+fn test_element_visibility_does_not_remove_its_layout_operation() {
+	doc := engine_for_tests().parse_document('<frame width="200" height="100" padding="0"><rectangle id="hidden" visible="false" opacity="0.4"/><rectangle id="shown"/></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	hidden := plans[0].ops.filter(it.id == 'hidden')[0]
+	shown := plans[0].ops.filter(it.id == 'shown')[0]
+	assert !hidden.visible
+	assert hidden.opacity == 0.4
+	assert hidden.y == 0
+	assert shown.y > hidden.y
 }
 
 fn engine_for_tests() engine.Engine {

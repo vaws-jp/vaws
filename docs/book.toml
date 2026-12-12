@@ -1,0 +1,18 @@
+[book]
+title = "vaws Architecture and XML DSL"
+authors = ["vaws contributors"]
+language = "en"
+src = "src"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"
+site-url = "/vaws/"
+git-repository-url = "https://github.com/vaws-jp/vaws"
+edit-url-template = "https://github.com/vaws-jp/vaws/edit/main/docs/src/{path}"
+additional-js = ["mermaid.min.js", "mermaid-init.js"]
+
+[preprocessor]
+
+[preprocessor.mermaid]
+command = "mdbook-mermaid"

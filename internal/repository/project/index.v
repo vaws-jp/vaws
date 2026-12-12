@@ -2,10 +2,10 @@ module project
 
 import internal.config
 import os
-import internal.entity
+import internal.entity.response
 
 pub interface ProjectRepository {
-	scan(root string) !entity.ProjectIndex
+	scan(root string) !response.ProjectIndex
 }
 
 struct PROJECT_REPOSITORY {
@@ -18,7 +18,7 @@ pub fn init_project_repository(cfg config.Configuration) ProjectRepository {
 	}
 }
 
-pub fn (rcvr PROJECT_REPOSITORY) scan(root string) !entity.ProjectIndex {
+pub fn (rcvr PROJECT_REPOSITORY) scan(root string) !response.ProjectIndex {
 	logger := rcvr.config.logger()
 	logger.debug('IRPIS0001', root)
 	if !os.is_dir(root) {
@@ -34,7 +34,7 @@ pub fn (rcvr PROJECT_REPOSITORY) scan(root string) !entity.ProjectIndex {
 	})
 	files.sort()
 	logger.debug('IRPIS0003', 'files=${files.len}')
-	return entity.ProjectIndex{
+	return response.ProjectIndex{
 		root:  root
 		files: files
 	}

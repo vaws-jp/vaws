@@ -1,13 +1,16 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn layout_table(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_table(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
 	mut rows := [][]string{}
 	mut header_rows := []bool{}
-	collect_inline_table_rows(node, mut rows, mut header_rows)
+	mut alignments := []common.Alignment{}
+	collect_inline_table_rows(node, mut rows, mut header_rows, mut alignments)!
 	collect_xml_table_rows(node, mut rows, mut header_rows)
 	if rows.len == 0 {
 		return error('table must contain at least one row')
@@ -25,36 +28,36 @@ fn layout_table(node entity.Node, context entity.LayoutContext, mut plan entity.
 	for row_index, row in rows {
 		mut row_ctx := context
 		row_ctx.node = node
-		row_ctx.bounds = entity.Bounds{
+		row_ctx.bounds = common.Bounds{
 			x:      context.bounds.x
 			y:      context.bounds.y + f64(row_index) * row_height
 			width:  cell_width
 			height: row_height
 		}
 		row_ctx.depth = row_index
-		append_table_row(row_ctx, row, header_rows[row_index], mut plan)!
+		append_table_row(row_ctx, row, header_rows[row_index], alignments, mut plan)!
 	}
 }
 
-fn collect_inline_table_rows(node entity.Node, mut rows [][]string, mut header_rows []bool) {
+fn collect_inline_table_rows(node ast.Node, mut rows [][]string, mut header_rows []bool, mut alignments []common.Alignment) ! {
 	if !node.text.contains('|') {
 		return
 	}
-	for raw_line in node.text.split('\n') {
-		line := raw_line.trim_space()
-		if !line.contains('|') {
-			continue
-		}
-		cells := pipe_table_cells(line)
-		if cells.len == 0 || cells.all(it == '') || is_table_separator(line) {
-			continue
+	table := parse_markdown_table(node.text)!
+	for column in table.columns {
+		alignments << column.align
+	}
+	for row in table.rows {
+		mut cells := []string{}
+		for cell in row.cells {
+			cells << typed_cell_text(cell)
 		}
 		rows << cells
-		header_rows << (rows.len == 1)
+		header_rows << (row.kind == .header)
 	}
 }
 
-fn collect_xml_table_rows(node entity.Node, mut rows [][]string, mut header_rows []bool) {
+fn collect_xml_table_rows(node ast.Node, mut rows [][]string, mut header_rows []bool) {
 	for child in node.children {
 		if child.tag !in ['header', 'row'] {
 			continue
@@ -80,7 +83,7 @@ fn table_column_count(rows [][]string) int {
 	return columns
 }
 
-fn append_table_row(ctx entity.LayoutContext, row []string, is_header bool, mut plan entity.Plan) ! {
+fn append_table_row(ctx request.LayoutContext, row []string, is_header bool, alignments []common.Alignment, mut plan common.Plan) ! {
 	node := ctx.node
 	fill := table_cell_fill(node, is_header, ctx.theme)
 	text_color := table_cell_text_color(node, is_header, ctx.theme)
@@ -91,7 +94,7 @@ fn append_table_row(ctx entity.LayoutContext, row []string, is_header bool, mut 
 		'#94A3B8'
 	})
 	for column, cell in row {
-		plan.ops << entity.DrawOp{
+		plan.ops << common.DrawOp{
 			kind:       'rect'
 			id:         if ctx.depth == 0 && column == 0 { node.attr('id') } else { '' }
 			label:      cell
@@ -103,12 +106,35 @@ fn append_table_row(ctx entity.LayoutContext, row []string, is_header bool, mut 
 			stroke:     stroke
 			text_color: text_color
 			font_size:  font_size
+			text_align: table_alignment(alignments, column)
 			radius:     0
 		}
 	}
 }
 
-fn table_cell_fill(node entity.Node, is_header bool, theme string) string {
+fn typed_cell_text(cell ast.Cell) string {
+	mut content := ''
+	for child in cell.children {
+		match child {
+			ast.Text { content += child.content }
+			else {}
+		}
+	}
+	return content
+}
+
+fn table_alignment(alignments []common.Alignment, column int) string {
+	if column >= alignments.len {
+		return 'start'
+	}
+	return match alignments[column] {
+		.center { 'center' }
+		.end { 'end' }
+		else { 'start' }
+	}
+}
+
+fn table_cell_fill(node ast.Node, is_header bool, theme string) string {
 	if is_header {
 		return safe_color(node.attr('header-background-color'), if theme == 'dark' {
 			'#344054'
@@ -123,37 +149,17 @@ fn table_cell_fill(node entity.Node, is_header bool, theme string) string {
 	})
 }
 
-fn table_cell_text_color(node entity.Node, is_header bool, theme string) string {
+fn table_cell_text_color(node ast.Node, is_header bool, theme string) string {
 	if is_header {
 		return safe_color(node.attr('header-color'), '#FFFFFF')
 	}
 	return safe_color(node.attr('color'), if theme == 'dark' { '#F2F4F7' } else { '#101828' })
 }
 
-fn table_cell_font_size(node entity.Node, is_header bool) !f64 {
+fn table_cell_font_size(node ast.Node, is_header bool) !f64 {
 	if is_header {
 		return dimension(node.attr('header-font-size'), config.default_table_header_font_size,
 			'table header font size')
 	}
 	return dimension(node.attr('font-size'), config.default_table_font_size, 'table font size')
-}
-
-fn pipe_table_cells(line string) []string {
-	mut normalized := line.trim_space()
-	if normalized.starts_with('|') {
-		normalized = normalized[1..]
-	}
-	if normalized.ends_with('|') {
-		normalized = normalized[..normalized.len - 1]
-	}
-	return normalized.split('|').map(it.trim_space().replace(r'\|', '|'))
-}
-
-fn is_table_separator(line string) bool {
-	mut content := line.replace('|', '').trim_space()
-	if content == '' {
-		return false
-	}
-	content = content.replace(':', '').replace('-', '').replace(' ', '')
-	return content == ''
 }

@@ -1,16 +1,16 @@
 module internal_tests
 
-import internal.entity
 import internal.config
 import internal.repository
+import internal.entity.model.common
 
 fn test_svg_output_escapes_text() {
-	plan := entity.Plan{
+	plan := common.Plan{
 		width:      100
 		height:     80
 		background: '#FFFFFF'
 		ops:        [
-			entity.DrawOp{
+			common.DrawOp{
 				kind:       'rect'
 				label:      '<API & worker>'
 				x:          4
@@ -34,12 +34,12 @@ fn test_svg_output_escapes_text() {
 }
 
 fn test_svg_renders_embedded_service_icon() {
-	plan := entity.Plan{
+	plan := common.Plan{
 		width:      80
 		height:     80
 		background: '#FFFFFF'
 		ops:        [
-			entity.DrawOp{
+			common.DrawOp{
 				kind:       'item'
 				label:      'Lambda'
 				icon_data:  'data:image/svg+xml;base64,PHN2Zz4='
@@ -59,11 +59,11 @@ fn test_svg_renders_embedded_service_icon() {
 }
 
 fn test_group_tag_header_border_matches_icon_frame_size() {
-	plan := entity.Plan{
+	plan := common.Plan{
 		width:  240
 		height: 140
 		ops:    [
-			entity.DrawOp{
+			common.DrawOp{
 				kind:      'group'
 				label:     'Cloud'
 				x:         10
@@ -79,4 +79,106 @@ fn test_group_tag_header_border_matches_icon_frame_size() {
 	assert output.contains('d="M 8 4 H 97 L 111 20 L 97 36 H 8 Z"')
 	assert output.contains('<image x="8" y="4" width="32" height="32"')
 	assert output.contains('<text x="44" y="20" dominant-baseline="middle"')
+}
+
+fn test_svg_groups_layers_in_stable_z_order_and_applies_opacity() {
+	plan := common.Plan{
+		width:  100
+		height: 80
+		layers: [
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'high'
+				}
+				Display:  common.Display{
+					z_index: 20
+					opacity: 0.6
+				}
+			},
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'first'
+				}
+				Display:  common.Display{
+					z_index: 10
+				}
+			},
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'second'
+				}
+				Display:  common.Display{
+					z_index: 10
+				}
+			},
+		]
+		ops:    [
+			common.DrawOp{
+				kind:     'rect'
+				layer_id: 'high'
+				label:    'High'
+				visible:  true
+			},
+			common.DrawOp{
+				kind:     'rect'
+				layer_id: 'first'
+				label:    'First'
+				visible:  true
+			},
+			common.DrawOp{
+				kind:     'rect'
+				layer_id: 'second'
+				label:    'Second'
+				visible:  true
+			},
+		]
+	}
+	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	assert output.contains('<g id="vaws-layer-2" data-layer-id="high" opacity="0.6">')
+	assert output.index('First') or { -1 } < output.index('Second') or { -1 }
+	assert output.index('Second') or { -1 } < output.index('High') or { -1 }
+}
+
+fn test_svg_hides_invisible_layers_and_elements() {
+	plan := common.Plan{
+		width:  100
+		height: 80
+		layers: [
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'visible'
+				}
+				Display:  common.Display{
+					visible: true
+				}
+			},
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'hidden'
+				}
+				Display:  common.Display{
+					visible: false
+				}
+			},
+		]
+		ops:    [
+			common.DrawOp{
+				kind:     'rect'
+				layer_id: 'visible'
+				label:    'Shown'
+				visible:  false
+			},
+			common.DrawOp{
+				kind:     'rect'
+				layer_id: 'hidden'
+				label:    'Hidden'
+				visible:  true
+			},
+		]
+	}
+	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	assert output.contains('data-layer-id="visible"')
+	assert !output.contains('data-layer-id="hidden"')
+	assert !output.contains('Shown')
+	assert !output.contains('Hidden')
 }

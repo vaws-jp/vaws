@@ -2,24 +2,23 @@ module internal_tests
 
 import internal.config
 import internal.usecase.v1.engine
+import internal.entity.model.ast
 
 fn test_parse_vaws_xml_document() {
 	doc := engine_for_tests().parse_document('<vaws version="1"><frames><frame id="overview" /></frames></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	assert !doc.legacy_root
-	assert doc.root.tag == 'vaws'
+	assert doc.syntax.tag == 'vaws'
 }
 
 fn test_parse_v2_with_leading_comment() {
-	doc := engine_for_tests().parse_document('<!-- V2 omits V1 bend hints such as <bend>. -->\n<xaligo version="2"><frames><frame id="v2" /></frames></xaligo>') or {
+	doc := engine_for_tests().parse_document('<!-- V2 omits V1 bend hints such as <bend>. -->\n<vaws version="2"><frames><frame id="v2" /></frames></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	assert !doc.legacy_root
-	assert doc.root.tag == 'xaligo'
-	assert doc.root.attr('version') == '2'
+	assert doc.syntax.tag == 'vaws'
+	assert doc.syntax.attr('version') == '2'
 }
 
 fn test_reject_unsupported_version() {
@@ -30,12 +29,160 @@ fn test_reject_unsupported_version() {
 	assert false, 'expected unsupported version to fail'
 }
 
-fn test_reject_v2_on_legacy_root() {
+fn test_reject_v2_on_frame_root() {
 	engine_for_tests().parse_document('<frame version="2"><rectangle id="api"/></frame>') or {
-		assert err.msg().contains('version 2 requires a <vaws> or <xaligo> root')
+		assert err.msg().contains('version 2 requires a <vaws> root')
 		return
 	}
 	assert false, 'expected V2 to require a canonical root'
+}
+
+fn test_parser_builds_typed_frame_layer_and_element_ast() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><data/><frame id="f" width="320" height="180"><layer id="resources" z-index="20" opacity="0.8" layout="horizontal"><item id="api" catalog="lambda"/><rectangle id="box" title="Box"/></layer></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	assert doc.semantic.version == .v2
+	assert doc.semantic.frames.len == 1
+	assert doc.semantic.frames[0].layers.len == 1
+	layer := doc.semantic.frames[0].layers[0]
+	assert layer.id == 'resources'
+	assert layer.z_index == 20
+	assert layer.opacity == 0.8
+	assert layer.children.len == 2
+	element := layer.children[0]
+	match element {
+		ast.Item {
+			assert element.catalog_id == 'lambda'
+		}
+		else {
+			assert false, 'expected an Item AST node'
+		}
+	}
+	element2 := layer.children[1]
+	match element2 {
+		ast.Shape {
+			assert element2.kind == .rectangle
+		}
+		else {
+			assert false, 'expected a Shape AST node'
+		}
+	}
+}
+
+fn test_legacy_frame_is_normalized_to_default_layer() {
+	doc := engine_for_tests().parse_document('<frame id="f"><rectangle id="a"/></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	assert doc.semantic.frames.len == 1
+	assert doc.semantic.frames[0].layers.len == 1
+	assert doc.semantic.frames[0].layers[0].id == 'default'
+	assert doc.semantic.frames[0].layers[0].children.len == 1
+}
+
+fn test_raw_node_segments_preserve_interleaved_text_and_cdata_order() {
+	doc := engine_for_tests().parse_document('<frame><table>alpha<![CDATA[beta]]><row><cell>gamma</cell></row>delta</table></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	table := doc.syntax.children[0]
+	assert table.text == 'alphabetadelta'
+	assert table.segments.len == 4
+	assert table.segments[0].kind == .text
+	assert table.segments[1].kind == .cdata
+	assert table.segments[2].kind == .element
+	assert table.segments[2].child_index == 0
+	assert table.segments[3].kind == .text
+}
+
+fn test_duplicate_element_ids_across_layers_are_rejected() {
+	engine_for_tests().parse_document('<vaws version="2"><frame><layer id="a"><rectangle id="shared"/></layer><layer id="b"><item id="shared" catalog="lambda"/></layer></frame></vaws>') or {
+		assert err.msg().contains('duplicate element id `shared`')
+		return
+	}
+	assert false, 'expected duplicate element IDs across layers to fail'
+}
+
+fn test_layer_opacity_is_validated_during_semantic_analysis() {
+	engine_for_tests().parse_document('<vaws version="2"><frame><layer id="hidden" opacity="1.1"/></frame></vaws>') or {
+		assert err.msg().contains('opacity must be between 0 and 1')
+		return
+	}
+	assert false, 'expected invalid opacity to fail'
+}
+
+fn test_dimension_ast_distinguishes_zero_from_unspecified() {
+	doc := engine_for_tests().parse_document('<frame><rectangle id="zero" x="0" y="0" width="0" height="0"/><rectangle id="auto"/></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	zero := doc.semantic.frames[0].layers[0].children[0]
+	auto := doc.semantic.frames[0].layers[0].children[1]
+	match zero {
+		ast.Shape {
+			assert zero.position != none
+			assert zero.size.width.unit == .px
+			assert zero.size.width.value == 0
+		}
+		else {
+			assert false, 'expected the zero-sized element to be a Shape'
+		}
+	}
+	match auto {
+		ast.Shape {
+			assert auto.position == none
+			assert auto.size.width.unit == .auto
+		}
+		else {
+			assert false, 'expected the automatic-sized element to be a Shape'
+		}
+	}
+}
+
+fn test_shape_ports_are_typed_and_participate_in_frame_identity_validation() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame><layer id="a"><rectangle id="box"><port id="output" side="right"/></rectangle></layer><layer id="b"><rectangle id="other"><port id="input" side="left"/></rectangle></layer></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	shape := doc.semantic.frames[0].layers[0].children[0]
+	match shape {
+		ast.Shape {
+			assert shape.ports.len == 1
+			assert shape.ports[0].id == 'output'
+			assert shape.ports[0].anchor == .right
+		}
+		else {
+			assert false, 'expected a Shape containing a typed Port'
+		}
+	}
+	engine_for_tests().parse_document('<vaws version="2"><frame><layer id="a"><rectangle id="one"><port id="duplicate"/></rectangle></layer><layer id="b"><rectangle id="two"><port id="duplicate"/></rectangle></layer></frame></vaws>') or {
+		assert err.msg().contains('duplicate element id `duplicate`')
+		return
+	}
+	assert false, 'expected duplicate port IDs across layers to fail'
+}
+
+fn test_non_finite_layer_opacity_is_rejected() {
+	engine_for_tests().parse_document('<vaws version="2"><frame><layer id="bad" opacity="nan"/></frame></vaws>') or {
+		assert err.msg().contains('must be finite')
+		return
+	}
+	assert false, 'expected NaN opacity to fail'
+}
+
+fn test_nested_layers_and_invalid_table_spans_are_rejected() {
+	engine_for_tests().parse_document('<vaws version="2"><frame><layer id="outer"><container><layer id="inner"/></container></layer></frame></vaws>') or {
+		assert err.msg().contains('nested <layer> elements are not supported')
+		return
+	}
+	assert false, 'expected nested layers to fail'
+
+	engine_for_tests().parse_document('<frame><table><header><cell rowspan="0">Name</cell></header></table></frame>') or {
+		assert err.msg().contains('rowspan and colspan must be greater than zero')
+		return
+	}
+	assert false, 'expected invalid table spans to fail'
 }
 
 fn engine_for_tests() engine.Engine {

@@ -14,7 +14,7 @@ expansion. Markdown inherits the SVG projection it embeds.
 
 | Attribute | Default | Description |
 |---|---|---|
-| `version` | `1` with warning when omitted | On `<vaws>` or the `<xaligo>` compatibility root, selects DSL V1 or V2. Legacy roots select V1 only. Both versions use the shared engine. On an identified direct child `<frame>`, any non-empty value is the visible page revision |
+| `version` | `1` | On `<vaws>`, selects DSL V1 or V2. On `<frame>`, a non-empty value is the visible page revision |
 | `title` |  | Page title shown in the frame metadata band |
 | `width` | `1280` | Frame width in pixels |
 | `height` | `720` | Frame height in pixels |
@@ -28,11 +28,9 @@ expansion. Markdown inherits the SVG projection it embeds.
 
 Document-root and page-frame versions have different roles. Use
 `<vaws version="1">` or `<vaws version="2">` to select the language version.
-A `version` on an identified
-`<frame>` directly inside the root `<frames>` is page content such as
+A non-empty `version` on an identified `<frame>` is page content such as
 `version="2026.07"`; it is displayed in the metadata band and participates in
-structural diff. A legacy root `<frame version="1">` still means DSL V1 and is
-not displayed as a page revision.
+structural diff. It does not select a language version.
 
 ## Frame metadata
 

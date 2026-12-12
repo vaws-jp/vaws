@@ -12,7 +12,10 @@ The source format is XML and the primary output is SVG.
 - `internal/controller/`: file and output coordination.
 - `internal/usecase/`: rendering, validation, Markdown embedding, and diff flows.
 - `internal/usecase/v1/engine/`: shared XML parsing and layout implementation.
-- `internal/entity/`: document and renderer-neutral drawing models.
+- `internal/entity/model/ast/`: XML syntax/semantic document types.
+- `internal/entity/model/common/`: reusable cross-layer primitives and drawing models.
+- `internal/entity/request/`: function input and processing-context structs.
+- `internal/entity/response/`: function output structs.
 - `internal/repository/`: SVG output and resource lookup.
 - `etc/vaws/`: embedded icon and group-style resources.
 - `docs/src/`: specifications, examples, and documentation images.
@@ -25,7 +28,8 @@ separate implementation is explicitly requested.
 
 ## Development
 
-- Use V 0.4.12 or newer.
+- Use V 0.5.3 or newer; the current latest-version verification uses upstream
+  `weekly.2026.50`.
 - `VERSION` is the application version source and must use `X.X.X` format.
   Keep the `v.mod` version in sync when changing it.
 - Build with `make build`.
@@ -41,10 +45,12 @@ separate implementation is explicitly requested.
 - Inject configuration and required layer dependencies through constructors.
   Name project constructors and initializers with the `init_` prefix; do not
   introduce project-defined `new_` constructors.
-- When a function accumulates several related parameters, define a request or
-  context struct in `internal/entity/` and pass that struct instead. Keep entity
-  structs independent of higher-level layer interfaces, and define one struct
-  per file.
+- Models in `internal/entity/model/common/` are shared across layers;
+  `internal/entity/model/ast/` contains XML document structures and may depend
+  on common models, never on request/response or higher-level interfaces.
+  Put function inputs and processing contexts in `internal/entity/request/`,
+  and function outputs in `internal/entity/response/`. Define one struct per
+  file.
 - Name implementation structs in `UPPER_SNAKE_CASE`.
 - Name every method and function receiver `rcvr`.
 - Keep `pub` declarations limited to symbols required across module boundaries

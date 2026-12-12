@@ -1,10 +1,10 @@
 module engine
 
-import internal.entity
 import internal.config
 import math
+import internal.entity.model.common
 
-fn route_is_clear(points []entity.Point, obstacles []entity.Bounds) bool {
+fn route_is_clear(points []common.Point, obstacles []common.Bounds) bool {
 	if points.len < 2 {
 		return true
 	}
@@ -33,7 +33,7 @@ fn route_is_clear(points []entity.Point, obstacles []entity.Bounds) bool {
 	return true
 }
 
-fn offset_route_points(points []entity.Point, offset f64) []entity.Point {
+fn offset_route_points(points []common.Point, offset f64) []common.Point {
 	if points.len < 2 {
 		return points
 	}
@@ -41,7 +41,7 @@ fn offset_route_points(points []entity.Point, offset f64) []entity.Point {
 	first_offset := offset_route_endpoint(points[0], points[1], offset)
 	last_offset := offset_route_endpoint(points[points.len - 1], points[points.len - 2],
 		offset)
-	mut output := []entity.Point{}
+	mut output := []common.Point{}
 	append_route_point(mut output, points[0])
 	append_route_point(mut output, first_offset)
 	for index in 1 .. shifted.len - 1 {
@@ -52,8 +52,8 @@ fn offset_route_points(points []entity.Point, offset f64) []entity.Point {
 	return simplify_route_points(output)
 }
 
-fn offset_interior_route_points(points []entity.Point, offset f64) []entity.Point {
-	mut shifted := []entity.Point{}
+fn offset_interior_route_points(points []common.Point, offset f64) []common.Point {
+	mut shifted := []common.Point{}
 	for index, point in points {
 		if index == 0 || index == points.len - 1 {
 			shifted << point
@@ -63,7 +63,7 @@ fn offset_interior_route_points(points []entity.Point, offset f64) []entity.Poin
 		next := points[index + 1]
 		has_vertical := previous.x == point.x || next.x == point.x
 		has_horizontal := previous.y == point.y || next.y == point.y
-		shifted << entity.Point{
+		shifted << common.Point{
 			x: point.x + if has_vertical { offset } else { 0 }
 			y: point.y + if has_horizontal { offset } else { 0 }
 		}
@@ -71,14 +71,14 @@ fn offset_interior_route_points(points []entity.Point, offset f64) []entity.Poin
 	return shifted
 }
 
-fn offset_route_endpoint(point entity.Point, neighbor entity.Point, offset f64) entity.Point {
+fn offset_route_endpoint(point common.Point, neighbor common.Point, offset f64) common.Point {
 	if point.y == neighbor.y {
-		return entity.Point{
+		return common.Point{
 			x: point.x
 			y: point.y + offset
 		}
 	}
-	return entity.Point{
+	return common.Point{
 		x: point.x + offset
 		y: point.y
 	}

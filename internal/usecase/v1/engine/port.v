@@ -1,10 +1,12 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn layout_ports(node entity.Node, context entity.LayoutContext, mut plan entity.Plan) ! {
+fn layout_ports(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
 	port_counts := port_counts_by_side(node.children)
 	mut port_indexes := map[string]int{}
 	for port in node.children {
@@ -17,11 +19,13 @@ fn layout_ports(node entity.Node, context entity.LayoutContext, mut plan entity.
 		default_anchor := f64(port_index + 1) / f64(port_counts[side] + 1)
 		mut port_ctx := context
 		port_ctx.node = port
+		first_op := plan.ops.len
 		plan.ops << port_draw_op(port_ctx, side, default_anchor)!
+		apply_element_display(port, first_op, mut plan)!
 	}
 }
 
-fn port_counts_by_side(children []entity.Node) map[string]int {
+fn port_counts_by_side(children []ast.Node) map[string]int {
 	mut counts := map[string]int{}
 	for port in children {
 		if port.tag == 'port' {
@@ -32,7 +36,7 @@ fn port_counts_by_side(children []entity.Node) map[string]int {
 	return counts
 }
 
-fn port_draw_op(ctx entity.LayoutContext, side string, default_anchor f64) !entity.DrawOp {
+fn port_draw_op(ctx request.LayoutContext, side string, default_anchor f64) !common.DrawOp {
 	port := ctx.node
 	port_id := required_port_id(port)!
 	port_title := port.attr('title')
@@ -42,7 +46,7 @@ fn port_draw_op(ctx entity.LayoutContext, side string, default_anchor f64) !enti
 		default_anchor
 	}
 	box := port_bounds(ctx.bounds, port, side, anchor)!
-	return entity.DrawOp{
+	return common.DrawOp{
 		kind:       'port'
 		id:         port_id
 		label:      port_title
@@ -66,7 +70,7 @@ fn port_draw_op(ctx entity.LayoutContext, side string, default_anchor f64) !enti
 	}
 }
 
-fn required_port_id(port entity.Node) !string {
+fn required_port_id(port ast.Node) !string {
 	port_id := port.attr('id')
 	if port_id == '' {
 		return error('port id must not be empty')
@@ -74,7 +78,7 @@ fn required_port_id(port entity.Node) !string {
 	return port_id
 }
 
-fn port_dimensions(port entity.Node) !(f64, f64) {
+fn port_dimensions(port ast.Node) !(f64, f64) {
 	port_size := dimension(port.attr('size'), config.default_port_size, 'port size')!
 	port_title := port.attr('title')
 	default_port_width := if port_title != '' {
@@ -95,7 +99,7 @@ fn port_dimensions(port entity.Node) !(f64, f64) {
 	return port_width, port_height
 }
 
-fn port_bounds(parent entity.Bounds, port entity.Node, side string, anchor f64) !entity.Bounds {
+fn port_bounds(parent common.Bounds, port ast.Node, side string, anchor f64) !common.Bounds {
 	port_width, port_height := port_dimensions(port)!
 	anchor_point := port_anchor_point(parent, side, anchor)!
 	port_x := match side {
@@ -108,7 +112,7 @@ fn port_bounds(parent entity.Bounds, port entity.Node, side string, anchor f64) 
 		'bottom' { parent.y + parent.height - port_height }
 		else { anchor_point.y - port_height / 2 }
 	}
-	return entity.Bounds{
+	return common.Bounds{
 		x:      port_x
 		y:      port_y
 		width:  port_width
@@ -116,28 +120,28 @@ fn port_bounds(parent entity.Bounds, port entity.Node, side string, anchor f64) 
 	}
 }
 
-fn port_anchor_point(bounds entity.Bounds, side string, anchor f64) !entity.Point {
+fn port_anchor_point(bounds common.Bounds, side string, anchor f64) !common.Point {
 	return match side {
 		'right' {
-			entity.Point{
+			common.Point{
 				x: bounds.x + bounds.width
 				y: bounds.y + bounds.height * anchor
 			}
 		}
 		'left' {
-			entity.Point{
+			common.Point{
 				x: bounds.x
 				y: bounds.y + bounds.height * anchor
 			}
 		}
 		'top' {
-			entity.Point{
+			common.Point{
 				x: bounds.x + bounds.width * anchor
 				y: bounds.y
 			}
 		}
 		'bottom' {
-			entity.Point{
+			common.Point{
 				x: bounds.x + bounds.width * anchor
 				y: bounds.y + bounds.height
 			}

@@ -1,0 +1,14 @@
+module request
+
+import internal.entity.model.ast
+
+pub struct RenderInput {
+pub:
+	input_path     string
+	output_path    string
+	source         string
+	document       ast.ParsedDocument
+	base_dir       string
+	theme          string
+	combine_frames bool
+}

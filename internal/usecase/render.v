@@ -1,12 +1,13 @@
 module usecase
 
 import internal.config
-import internal.entity
 import internal.repository
 import internal.usecase.v1.engine
+import internal.entity.request
+import internal.entity.response
 
 pub interface RenderUsecase {
-	render_svgs_from(request entity.RenderRequest) ![]entity.RenderedSVG
+	render_svgs_from(input request.RenderInput) ![]response.RenderedSVG
 	validate_from(source string, theme string, base_dir string) !
 }
 
@@ -25,30 +26,30 @@ pub fn init_render_usecase(cfg config.Configuration, diagram_engine engine.Engin
 	}
 }
 
-pub fn (rcvr RENDER_USECASE) render_svgs_from(request entity.RenderRequest) ![]entity.RenderedSVG {
+pub fn (rcvr RENDER_USECASE) render_svgs_from(input request.RenderInput) ![]response.RenderedSVG {
 	logger := rcvr.config.logger()
-	logger.debug('IURRSF0001', 'theme=${request.theme} combined=${request.combine_frames}')
-	document := rcvr.engine.parse_document(request.source)!
-	plans := rcvr.engine.build_plans_from(entity.RenderRequest{
+	logger.debug('IURRSF0001', 'theme=${input.theme} combined=${input.combine_frames}')
+	document := rcvr.engine.parse_document(input.source)!
+	plans := rcvr.engine.build_plans_from(request.RenderInput{
 		document: document
-		theme:    request.theme
-		base_dir: request.base_dir
+		theme:    input.theme
+		base_dir: input.base_dir
 	})!
-	if request.combine_frames {
+	if input.combine_frames {
 		logger.debug('IURRSF0002', 'combining ${plans.len} frame(s)')
 		combined := rcvr.engine.combine_plans(plans)!
 		artifacts := [
-			entity.RenderedSVG{
+			response.RenderedSVG{
 				content: rcvr.svg.render_svg(combined)!
 			},
 		]
 		logger.debug('IURRSF0003', 'combined ${plans.len} frame(s)')
 		return artifacts
 	}
-	mut artifacts := []entity.RenderedSVG{}
+	mut artifacts := []response.RenderedSVG{}
 	for plan in plans {
 		logger.debug('IURRSF0004', plan.id)
-		artifacts << entity.RenderedSVG{
+		artifacts << response.RenderedSVG{
 			frame_id: plan.id
 			content:  rcvr.svg.render_svg(plan)!
 		}
@@ -61,7 +62,7 @@ pub fn (rcvr RENDER_USECASE) validate_from(source string, theme string, base_dir
 	logger := rcvr.config.logger()
 	logger.debug('IURVF0001', 'theme=${theme}')
 	document := rcvr.engine.parse_document(source)!
-	rcvr.engine.build_plans_from(entity.RenderRequest{
+	rcvr.engine.build_plans_from(request.RenderInput{
 		document: document
 		theme:    theme
 		base_dir: base_dir

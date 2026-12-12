@@ -1,6 +1,6 @@
 Module {
 	name: 'vaws'
-	description: 'V-language toolkit for AWS architecture diagrams'
+	description: 'V-language declarative diagram engine with AWS architecture support'
 	version: '0.0.1'
 	license: 'MIT'
 	dependencies: []

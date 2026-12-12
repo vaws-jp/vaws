@@ -1,10 +1,11 @@
 module usecase
 
 import internal.config
-import internal.entity
+import internal.entity.request
+import internal.entity.response
 
 pub interface MarkdownUsecase {
-	render_markdown_from(request entity.MarkdownRequest) !entity.MarkdownResult
+	render_markdown_from(input request.MarkdownInput) !response.MarkdownResult
 }
 
 struct MARKDOWN_USECASE {
@@ -19,11 +20,15 @@ pub fn init_markdown_usecase(cfg config.Configuration, renderer RenderUsecase) M
 	}
 }
 
-pub fn (rcvr MARKDOWN_USECASE) render_markdown_from(request entity.MarkdownRequest) !entity.MarkdownResult {
+pub fn (rcvr MARKDOWN_USECASE) render_markdown_from(input request.MarkdownInput) !response.MarkdownResult {
 	logger := rcvr.config.logger()
-	logger.debug('IUMRMF0001', 'theme=${request.theme}')
-	mut state := request
-	for line in request.source.split('\n') {
+	logger.debug('IUMRMF0001', 'theme=${input.theme}')
+	mut state := MARKDOWN_CONTEXT{
+		prefix:   input.prefix
+		theme:    input.theme
+		base_dir: input.base_dir
+	}
+	for line in input.source.split('\n') {
 		state.current_line = line
 		rcvr.process_markdown_line(mut state)!
 	}
@@ -32,14 +37,14 @@ pub fn (rcvr MARKDOWN_USECASE) render_markdown_from(request entity.MarkdownReque
 		return error('unterminated fenced XML diagram')
 	}
 	logger.debug('IUMRMF0003', 'diagrams=${state.names.len}')
-	return entity.MarkdownResult{
+	return response.MarkdownResult{
 		content: state.output_lines.join('\n')
 		names:   state.names
 		svgs:    state.svgs
 	}
 }
 
-fn (rcvr MARKDOWN_USECASE) process_markdown_line(mut state entity.MarkdownRequest) ! {
+fn (rcvr MARKDOWN_USECASE) process_markdown_line(mut state MARKDOWN_CONTEXT) ! {
 	logger := rcvr.config.logger()
 	trimmed := state.current_line.trim_space()
 	if !state.inside_diagram && trimmed in ['```xml', '```vaws'] {
@@ -62,8 +67,8 @@ fn (rcvr MARKDOWN_USECASE) process_markdown_line(mut state entity.MarkdownReques
 	}
 }
 
-fn (rcvr MARKDOWN_USECASE) append_rendered_diagrams(mut state entity.MarkdownRequest) ! {
-	rendered := rcvr.renderer.render_svgs_from(entity.RenderRequest{
+fn (rcvr MARKDOWN_USECASE) append_rendered_diagrams(mut state MARKDOWN_CONTEXT) ! {
+	rendered := rcvr.renderer.render_svgs_from(request.RenderInput{
 		source:         state.xml_lines.join('\n')
 		combine_frames: true
 		theme:          state.theme

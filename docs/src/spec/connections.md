@@ -3,8 +3,9 @@
 `<connection>` draws an elbowed connector between items, AWS groups,
 rectangles, ports, or identified child frames in a `<frames>` document.
 
-Connections must be direct children of `<frame>` or inside a frame-level
-`<connections>` block.
+Connections belong to a `<layer>` and may be direct children or be nested in a
+`<connections>` block. Endpoint IDs resolve across the whole frame, including
+elements and ports in other layers.
 
 ```xml
 <connections kind="traffic" color="#2563eb" grid="8" scale="1">

@@ -1,10 +1,11 @@
 module engine
 
 import internal.config
-import internal.entity
 import math
+import internal.entity.request
+import internal.entity.model.common
 
-fn breadth_first_route(mut search entity.RouteContext) []int {
+fn breadth_first_route(mut search request.RouteContext) []int {
 	node_count := search.columns * search.rows
 	search.previous = []int{len: node_count, init: -2}
 	search.queue = [search.start]
@@ -24,7 +25,7 @@ fn breadth_first_route(mut search entity.RouteContext) []int {
 	return route_cells_from_previous(search.goal, search.previous)
 }
 
-fn enqueue_route_neighbors(current int, mut search entity.RouteContext) {
+fn enqueue_route_neighbors(current int, mut search request.RouteContext) {
 	x := current % search.columns
 	y := current / search.columns
 	for direction in 0 .. 4 {
@@ -64,7 +65,7 @@ fn route_cells_from_previous(goal int, previous []int) []int {
 	return cells
 }
 
-fn mark_route_obstacle(mut route_grid entity.RouteContext, obstacle entity.Bounds) {
+fn mark_route_obstacle(mut route_grid request.RouteContext, obstacle common.Bounds) {
 	clearance := config.default_route_clearance
 	min_x := clamp_grid(int(math.floor(math.max(0.0, (obstacle.x - clearance) / route_grid.grid))),
 		route_grid.columns - 1)

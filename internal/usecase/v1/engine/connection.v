@@ -1,47 +1,74 @@
 module engine
 
 import internal.config
-import internal.entity
+import internal.entity.request
+import internal.entity.model.ast
+import internal.entity.model.common
 
-fn layout_connections(frame entity.Node, mut plan entity.Plan) ! {
+fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 	logger := config.load().logger()
-	mut context := entity.ConnectionContext{
+	mut context := request.ConnectionContext{
 		theme:   plan.theme
-		centers: map[string]entity.Point{}
-		bounds:  map[string]entity.Bounds{}
+		centers: map[string]common.Point{}
+		bounds:  map[string]common.Bounds{}
 		ports:   map[string]bool{}
 	}
 	index_plan_endpoints(plan, mut context)
-	mut connections := []entity.Node{}
-	collect_connections(frame, mut connections)
+	mut connections := []ast.Node{}
+	collect_layered_connections(frame, 'default', mut connections)
 	context.connections = connections
 	mut connection_index := 0
 	for connection in connections {
+		first_op := plan.ops.len
 		if connection.tag == 'line' {
 			logger.debug('IUVECLC0001', connection.attr('id'))
 			append_direct_line(connection, mut plan)!
-			continue
+		} else {
+			connection_index++
+			logger.debug('IUVECLC0002', '${connection.attr('src')} -> ${connection.attr('dst')}')
+			context.connection = connection
+			context.index = connection_index
+			append_routed_connection(mut context, mut plan)!
 		}
-		connection_index++
-		logger.debug('IUVECLC0002', '${connection.attr('src')} -> ${connection.attr('dst')}')
-		context.connection = connection
-		context.index = connection_index
-		append_routed_connection(mut context, mut plan)!
+		display := analyze_display(connection)!
+		for index in first_op .. plan.ops.len {
+			plan.ops[index].layer_id = connection.attr('__layer_id')
+			plan.ops[index].visible = display.visible
+			plan.ops[index].opacity = display.opacity
+			plan.ops[index].z_index = display.z_index
+		}
 	}
 }
 
-fn index_plan_endpoints(plan entity.Plan, mut context entity.ConnectionContext) {
+fn collect_layered_connections(node ast.Node, layer_id string, mut connections []ast.Node) {
+	mut current_layer_id := layer_id
+	if node.tag == 'layer' {
+		current_layer_id = node.attr('id')
+	}
+	if node.tag in ['connection', 'line'] {
+		mut connection := node
+		connection.attrs = node.attrs.clone()
+		connection.attrs['__layer_id'] = current_layer_id
+		connections << connection
+		return
+	}
+	for child in node.children {
+		collect_layered_connections(child, current_layer_id, mut connections)
+	}
+}
+
+fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext) {
 	for op in plan.ops {
 		if op.id == '' {
 			continue
 		}
 		if op.kind in ['rect', 'ellipse', 'item', 'group'] {
-			center := entity.Point{
+			center := common.Point{
 				x: op.x + op.width / 2
 				y: op.y + op.height / 2
 			}
 			context.centers[op.id] = center
-			context.bounds[op.id] = entity.Bounds{
+			context.bounds[op.id] = common.Bounds{
 				x:      op.x
 				y:      op.y
 				width:  op.width
@@ -52,7 +79,7 @@ fn index_plan_endpoints(plan entity.Plan, mut context entity.ConnectionContext) 
 				context.bounds[op.endpoint_alias] = context.bounds[op.id]
 			}
 		} else if op.kind == 'port' {
-			context.centers[op.id] = entity.Point{
+			context.centers[op.id] = common.Point{
 				x: op.x + op.width / 2
 				y: op.y + op.height / 2
 			}
@@ -61,7 +88,7 @@ fn index_plan_endpoints(plan entity.Plan, mut context entity.ConnectionContext) 
 	}
 }
 
-fn append_direct_line(connection entity.Node, mut plan entity.Plan) ! {
+fn append_direct_line(connection ast.Node, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	x1 := dimension(connection.attr('x1'), dimension(connection.attr('x'), 0, 'line x')!,
 		'line x1')!
@@ -74,18 +101,18 @@ fn append_direct_line(connection entity.Node, mut plan entity.Plan) ! {
 		logger.warn('IUVECADL0001', 'stroke-style=${style}')
 		return error('unsupported line stroke-style `${style}`')
 	}
-	plan.ops << entity.DrawOp{
+	plan.ops << common.DrawOp{
 		kind:         'line'
 		x:            x1
 		y:            y1
 		x2:           x2
 		y2:           y2
 		points:       [
-			entity.Point{
+			common.Point{
 				x: x1
 				y: y1
 			},
-			entity.Point{
+			common.Point{
 				x: x2
 				y: y2
 			},
@@ -98,7 +125,7 @@ fn append_direct_line(connection entity.Node, mut plan entity.Plan) ! {
 	}
 }
 
-fn append_routed_connection(mut context entity.ConnectionContext, mut plan entity.Plan) ! {
+fn append_routed_connection(mut context request.ConnectionContext, mut plan common.Plan) ! {
 	connection := context.connection
 	context.source_id = endpoint_id(connection.attr('src'))
 	context.target_id = endpoint_id(connection.attr('dst'))
@@ -116,7 +143,7 @@ fn append_routed_connection(mut context entity.ConnectionContext, mut plan entit
 	plan.ops << routed_connection_op(context)!
 }
 
-fn validated_connection_kind(connection entity.Node) !string {
+fn validated_connection_kind(connection ast.Node) !string {
 	logger := config.load().logger()
 	kind := connection.attr('kind')
 	if kind !in ['', 'connection', 'route', 'traffic'] {
@@ -126,7 +153,7 @@ fn validated_connection_kind(connection entity.Node) !string {
 	return kind
 }
 
-fn connection_stroke_style(connection entity.Node) !string {
+fn connection_stroke_style(connection ast.Node) !string {
 	logger := config.load().logger()
 	stroke_style := if connection.attr('stroke-style') != '' {
 		connection.attr('stroke-style')
@@ -140,15 +167,15 @@ fn connection_stroke_style(connection entity.Node) !string {
 	return stroke_style
 }
 
-fn routed_connection_points(route entity.ConnectionContext, plan entity.Plan) ![]entity.Point {
+fn routed_connection_points(route request.ConnectionContext, plan common.Plan) ![]common.Point {
 	logger := config.load().logger()
-	mut route_ctx := entity.RouteContext{
+	mut route_ctx := request.RouteContext{
 		source:       route.source
 		target:       route.target
 		ops:          plan.ops
 		source_id:    route.source_id
 		target_id:    route.target_id
-		frame_bounds: entity.Bounds{
+		frame_bounds: common.Bounds{
 			width:  plan.width
 			height: plan.height
 		}
@@ -164,9 +191,9 @@ fn routed_connection_points(route entity.ConnectionContext, plan entity.Plan) ![
 	return points
 }
 
-fn routed_connection_op(route entity.ConnectionContext) !entity.DrawOp {
+fn routed_connection_op(route request.ConnectionContext) !common.DrawOp {
 	connection := route.connection
-	return entity.DrawOp{
+	return common.DrawOp{
 		kind:         'line'
 		id:           connection.attr('id')
 		label:        if connection.attr('label') != '' {
@@ -191,7 +218,7 @@ fn routed_connection_op(route entity.ConnectionContext) !entity.DrawOp {
 	}
 }
 
-fn resolve_connection_endpoint(ctx entity.ConnectionContext, is_source bool) !entity.Point {
+fn resolve_connection_endpoint(ctx request.ConnectionContext, is_source bool) !common.Point {
 	id := if is_source { ctx.source_id } else { ctx.target_id }
 	other_id := if is_source { ctx.target_id } else { ctx.source_id }
 	role := if is_source { 'source' } else { 'destination' }
@@ -211,16 +238,6 @@ fn resolve_connection_endpoint(ctx entity.ConnectionContext, is_source bool) !en
 
 fn connection_label(index int) string {
 	return if index < 10 { 'L0${index}' } else { 'L${index}' }
-}
-
-fn collect_connections(node entity.Node, mut connections []entity.Node) {
-	if node.tag in ['connection', 'line'] {
-		connections << node
-		return
-	}
-	for child in node.children {
-		collect_connections(child, mut connections)
-	}
 }
 
 fn endpoint_id(reference string) string {
