@@ -3,7 +3,7 @@ module command
 import cli
 import internal.config
 
-const app_version_file = $embed_file('VERSION')
+const app_version_file = $embed_file('../../VERSION')
 
 pub interface Application {
 	run(args []string) !

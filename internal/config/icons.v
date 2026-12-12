@@ -3,9 +3,9 @@ module config
 import internal.entity
 import internal.global
 
-const service_icon_data = $embed_file('etc/vaws/service-icons.tsv')
-const group_style_data = $embed_file('etc/vaws/group-styles.tsv')
-const supplemental_icon_data = $embed_file('etc/vaws/supplemental-icons.tsv')
+const service_icon_data = $embed_file('../../etc/vaws/service-icons.tsv')
+const group_style_data = $embed_file('../../etc/vaws/group-styles.tsv')
+const supplemental_icon_data = $embed_file('../../etc/vaws/supplemental-icons.tsv')
 
 pub fn asset_catalog_with_config(cfg Configuration) entity.AssetCatalog {
 	logger := cfg.logger()
