@@ -195,8 +195,9 @@ fn normalized_frame_layers(frame ast.Node) []ast.Node {
 }
 
 fn init_frame_plan(frame ast.Node, theme string) !common.Plan {
-	width := dimension(frame.attr('width'), config.default_frame_width, 'frame width')!
-	height := dimension(frame.attr('height'), config.default_frame_height, 'frame height')!
+	default_width, default_height := frame_canvas_defaults(frame)!
+	width := dimension(frame.attr('width'), default_width, 'frame width')!
+	height := dimension(frame.attr('height'), default_height, 'frame height')!
 	if width <= 0 || height <= 0 {
 		return error('frame width and height must be positive')
 	}

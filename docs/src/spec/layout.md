@@ -16,8 +16,10 @@ expansion. Markdown inherits the SVG projection it embeds.
 |---|---|---|
 | `version` | `1` | On `<vaws>`, selects DSL V1 or V2. On `<frame>`, a non-empty value is the visible page revision |
 | `title` |  | Page title shown in the frame metadata band |
-| `width` | `1280` | Frame width in pixels |
-| `height` | `720` | Frame height in pixels |
+| `width` | `960` | Frame width in pixels; overrides the paper-derived width |
+| `height` | `540` | Frame height in pixels; overrides the paper-derived height |
+| `paper-size` | A4 when page attributes are used | `A0`–`A6`, `Letter`, `Legal`, `Tabloid`, `Executive`, or `Widescreen`; derives missing canvas dimensions at 96 SVG pixels per inch |
+| `orientation` | `landscape` when page attributes are used | `portrait` or `landscape` |
 | `class` |  | Vuetify-style spacing class |
 | `layout` | vertical | Use `horizontal` for side-by-side children |
 | `gap` | `16` | Gap between child elements |
@@ -25,6 +27,19 @@ expansion. Markdown inherits the SVG projection it embeds.
 | `margin`, `margin-*` |  | Content inset in pixels |
 | `content-width`, `content-height` |  | Override usable content size |
 | `align` |  | `top|middle|bottom` plus `left|center|right`; item grids additionally support `spread` |
+
+With neither `paper-size` nor `orientation`, frames retain the legacy `960 × 540`
+canvas. Setting either page attribute uses the selected paper's standard
+dimensions, with landscape as the default orientation; if only `orientation`
+is set, the paper defaults to A4. Explicit `width` and `height` independently
+override the corresponding paper-derived canvas dimensions. Paper names are
+case-insensitive.
+
+```xml
+<frame id="portrait-page" paper-size="A4" orientation="portrait">
+  ...
+</frame>
+```
 
 Document-root and page-frame versions have different roles. Use
 `<vaws version="1">` or `<vaws version="2">` to select the language version.

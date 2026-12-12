@@ -22,6 +22,82 @@ fn test_layout_rectangle_in_frame() {
 	assert plans[0].ops[0].height == 312
 }
 
+fn test_paper_size_sets_landscape_canvas_dimensions_by_default() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A4"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 297.0 * 96.0 / 25.4
+	assert plans[0].height == 210.0 * 96.0 / 25.4
+}
+
+fn test_paper_size_orientation_selects_portrait_canvas() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A4" orientation="portrait"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 210.0 * 96.0 / 25.4
+	assert plans[0].height == 297.0 * 96.0 / 25.4
+}
+
+fn test_orientation_without_paper_size_uses_a4() {
+	doc := engine_for_tests().parse_document('<frame orientation="portrait"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 210.0 * 96.0 / 25.4
+	assert plans[0].height == 297.0 * 96.0 / 25.4
+}
+
+fn test_explicit_canvas_dimensions_override_paper_size_dimensions() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A4" orientation="portrait" width="640" height="360"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 640
+	assert plans[0].height == 360
+}
+
+fn test_reject_unknown_frame_paper_size() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A9"/>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(doc, 'light') or {
+		assert err.msg().contains('paper-size must be one of')
+		return
+	}
+	assert false, 'expected unsupported paper size to fail'
+}
+
+fn test_reject_unknown_frame_orientation() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A4" orientation="diagonal"/>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(doc, 'light') or {
+		assert err.msg().contains('orientation must be portrait or landscape')
+		return
+	}
+	assert false, 'expected unsupported orientation to fail'
+}
+
 fn test_vertical_group_spacing_keeps_the_next_tag_outside_previous_group() {
 	doc := engine_for_tests().parse_document('<frame width="240" height="180" padding="0" layout="vertical" gap="8"><generic-group id="first" title="First" height="60"/><generic-group id="second" title="Second" height="60"/></frame>') or {
 		assert false, err.msg()
