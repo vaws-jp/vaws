@@ -1,0 +1,45 @@
+{
+  "name": "@vaws-jp/vaws",
+  "version": "0.0.1",
+  "description": "vaws CLI for rendering AWS architecture XML diagrams to SVG",
+  "keywords": [
+    "vaws",
+    "diagram-as-code",
+    "svg",
+    "aws",
+    "xml"
+  ],
+  "homepage": "https://github.com/vaws-jp/vaws",
+  "bugs": {
+    "url": "https://github.com/vaws-jp/vaws/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vaws-jp/vaws.git"
+  },
+  "license": "MIT",
+  "bin": {
+    "vaws": "bin/vaws.cjs"
+  },
+  "files": [
+    "bin/vaws.cjs",
+    "scripts/npm",
+    "etc/vaws",
+    "VERSION",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "make build",
+    "build:npm-binaries": "scripts/build/build-npm.sh",
+    "postinstall": "node scripts/npm/install.cjs",
+    "test:npm-installer": "node --test test/unit/scripts/npm/install_test.cjs",
+    "test:release-metadata": "bash test/unit/scripts/build/release_metadata_test.sh"
+  },
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=11.0.0"
+  }
+}

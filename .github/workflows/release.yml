@@ -1,0 +1,266 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g. 0.0.1 — without leading v). When set, it must match VERSION.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    name: Resolve release metadata
+    runs-on: ubuntu-latest
+    outputs:
+      base_version: ${{ steps.meta.outputs.base_version }}
+      native_version: ${{ steps.meta.outputs.native_version }}
+      npm_version: ${{ steps.meta.outputs.npm_version }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      release_title: ${{ steps.meta.outputs.release_title }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      npm_tag: ${{ steps.meta.outputs.npm_tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        env:
+          RELEASE_EVENT_NAME: ${{ github.event_name }}
+          RELEASE_RUN_NUMBER: ${{ github.run_number }}
+          RELEASE_INPUT_VERSION: ${{ github.event.inputs.version || '' }}
+        run: |
+          scripts/build/release-metadata.sh >> "$GITHUB_OUTPUT"
+
+  quality:
+    name: Release quality gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up V
+        uses: vlang/setup-v@v2
+        with:
+          check-latest: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run V tests and build
+        run: |
+          make test
+          make build
+
+      - name: Test npm native installer and release metadata
+        run: |
+          npm run test:npm-installer
+          npm run test:release-metadata
+
+  native:
+    name: Build native binary (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    needs: metadata
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-amd64
+            runner: macos-15-intel
+            target_os: darwin
+            target_arch: amd64
+          - target: darwin-arm64
+            runner: macos-15
+            target_os: darwin
+            target_arch: arm64
+          - target: linux-amd64
+            runner: ubuntu-24.04
+            target_os: linux
+            target_arch: amd64
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+            target_os: linux
+            target_arch: arm64
+          - target: windows-amd64
+            runner: windows-2025
+            target_os: windows
+            target_arch: amd64
+          - target: windows-arm64
+            runner: windows-11-arm
+            target_os: windows
+            target_arch: arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up V
+        uses: vlang/setup-v@v2
+        with:
+          check-latest: true
+
+      - name: Build native binary
+        shell: bash
+        env:
+          NATIVE_VERSION: ${{ needs.metadata.outputs.native_version }}
+          NPM_PACKAGE_TARGETS: ${{ matrix.target_os }}/${{ matrix.target_arch }}
+        run: scripts/build/build-npm.sh
+
+      - name: Verify native checksum
+        shell: bash
+        run: |
+          cd bin/native
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum --check "vaws-${{ matrix.target_os }}-${{ matrix.target_arch }}"*.sha256
+          else
+            shasum -a 256 --check "vaws-${{ matrix.target_os }}-${{ matrix.target_arch }}"*.sha256
+          fi
+
+      - name: Upload native binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaws-native-${{ matrix.target }}
+          path: bin/native/*
+          if-no-files-found: error
+
+  npm-package:
+    name: Build npm package
+    runs-on: ubuntu-24.04
+    needs: metadata
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build and pack npm distribution
+        shell: bash
+        env:
+          NATIVE_VERSION: ${{ needs.metadata.outputs.native_version }}
+          NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
+          NPM_PACKAGE_TARGETS: none
+        run: |
+          node -e 'const fs=require("node:fs"); const path="package.json"; const pkg=JSON.parse(fs.readFileSync(path, "utf8")); const version=fs.readFileSync("VERSION", "utf8").trim().replace(/^v/, ""); if (pkg.version !== version || process.env.NPM_VERSION !== version) throw new Error("package.json, VERSION, and NPM_VERSION must match"); pkg.vaws={...(pkg.vaws || {}), releaseTag: process.env.RELEASE_TAG}; fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");'
+          npm run test:npm-installer
+          npm run test:release-metadata
+          npm run build:npm-binaries
+          mkdir -p output/packages
+          npm pack --pack-destination output/packages
+
+      - name: Upload npm package
+        uses: actions/upload-artifact@v4
+        with:
+          name: vaws-npm-package
+          path: output/packages/*.tgz
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - metadata
+      - quality
+      - native
+      - npm-package
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vaws-*
+          path: output/release
+          merge-multiple: true
+
+      - name: Verify native binary checksums
+        shell: bash
+        run: |
+          mapfile -t checksums < <(find output/release -maxdepth 1 -type f -name 'vaws-*.sha256' -print | sort)
+          if [[ "${#checksums[@]}" -ne 6 ]]; then
+            echo "Expected 6 native binary checksums, found ${#checksums[@]}." >&2
+            exit 1
+          fi
+          for checksum in "${checksums[@]}"; do
+            (
+              cd output/release
+              sha256sum --check "$(basename "$checksum")"
+            )
+          done
+
+      - name: Create GitHub Release and upload packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
+          RELEASE_TITLE: ${{ needs.metadata.outputs.release_title }}
+          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+          NATIVE_VERSION: ${{ needs.metadata.outputs.native_version }}
+          NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
+        shell: bash
+        run: |
+          args=(
+            "$RELEASE_TAG"
+            output/release/*.tgz
+            output/release/vaws-darwin-*
+            output/release/vaws-linux-*
+            output/release/vaws-windows-*
+            --target "$GITHUB_SHA"
+            --title "$RELEASE_TITLE"
+            --notes "Automated package build. Native: ${NATIVE_VERSION}; npm: ${NPM_VERSION}."
+            --repo "$GITHUB_REPOSITORY"
+          )
+
+          if [[ "$PRERELEASE" == "true" ]]; then
+            args+=(--prerelease)
+          fi
+
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              output/release/*.tgz \
+              output/release/vaws-darwin-* \
+              output/release/vaws-linux-* \
+              output/release/vaws-windows-* \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "${args[@]}"
+          fi
+
+      - name: Set up Node.js for npm publish
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          scope: '@vaws-jp'
+
+      - name: Publish stable npm package
+        if: needs.metadata.outputs.prerelease == 'false'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TAG: ${{ needs.metadata.outputs.npm_tag }}
+          NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
+        run: |
+          if npm view "@vaws-jp/vaws@${NPM_VERSION}" version >/dev/null 2>&1; then
+            echo "@vaws-jp/vaws@${NPM_VERSION} is already published; skipping."
+            exit 0
+          fi
+          npm publish output/release/*.tgz --access public --tag "$NPM_TAG"
