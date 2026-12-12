@@ -82,7 +82,7 @@ fn combined_plan_size(plans []common.Plan) (f64, f64) {
 fn append_shifted_plan_ops(plan common.Plan, offset_y f64, frame_index int, mut combined common.Plan) {
 	prefix := 'frame-${frame_index + 1}-${plan.id}'
 	for layer in plan.layers {
-		combined_layer := layer
+		mut combined_layer := layer
 		combined_layer.id = '${prefix}-${layer.id}'
 		combined.layers << combined_layer
 	}
