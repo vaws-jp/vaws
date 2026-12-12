@@ -14,6 +14,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_DEFAULT_HASH: sha256
+
 jobs:
   metadata:
     name: Resolve release metadata
@@ -29,7 +32,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -49,15 +52,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up V
-        uses: vlang/setup-v@v2
+        uses: vlang/setup-v@v1
         with:
           check-latest: true
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -106,10 +109,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up V
-        uses: vlang/setup-v@v2
+        uses: vlang/setup-v@v1
         with:
           check-latest: true
 
@@ -144,10 +147,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -246,21 +249,29 @@ jobs:
           fi
 
       - name: Set up Node.js for npm publish
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           scope: '@vaws-jp'
 
-      - name: Publish stable npm package
-        if: needs.metadata.outputs.prerelease == 'false'
+      - name: Publish npm package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TAG: ${{ needs.metadata.outputs.npm_tag }}
           NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
+        shell: bash
         run: |
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "NPM_TOKEN is not configured; skipping npm publish."
+            exit 0
+          fi
           if npm view "@vaws-jp/vaws@${NPM_VERSION}" version >/dev/null 2>&1; then
             echo "@vaws-jp/vaws@${NPM_VERSION} is already published; skipping."
             exit 0
           fi
-          npm publish output/release/*.tgz --access public --tag "$NPM_TAG"
+          publish_tag="$NPM_TAG"
+          if ! npm view "@vaws-jp/vaws" version >/dev/null 2>&1; then
+            publish_tag="latest"
+          fi
+          npm publish output/release/*.tgz --access public --tag "$publish_tag"
