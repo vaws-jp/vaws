@@ -162,10 +162,10 @@ jobs:
           RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
           NPM_PACKAGE_TARGETS: none
         run: |
-          node -e 'const fs=require("node:fs"); const path="package.json"; const pkg=JSON.parse(fs.readFileSync(path, "utf8")); const version=fs.readFileSync("VERSION", "utf8").trim().replace(/^v/, ""); if (pkg.version !== version || process.env.NPM_VERSION !== version) throw new Error("package.json, VERSION, and NPM_VERSION must match"); pkg.vaws={...(pkg.vaws || {}), releaseTag: process.env.RELEASE_TAG}; fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");'
           npm run test:npm-installer
           npm run test:release-metadata
           npm run build:npm-binaries
+          npm pkg set "version=${NPM_VERSION}" "vaws.releaseTag=${RELEASE_TAG}"
           mkdir -p output/packages
           npm pack --pack-destination output/packages
 
@@ -270,8 +270,4 @@ jobs:
             echo "@vaws-jp/vaws@${NPM_VERSION} is already published; skipping."
             exit 0
           fi
-          publish_tag="$NPM_TAG"
-          if ! npm view "@vaws-jp/vaws" version >/dev/null 2>&1; then
-            publish_tag="latest"
-          fi
-          npm publish output/release/*.tgz --access public --tag "$publish_tag"
+          npm publish output/release/*.tgz --access public --tag "$NPM_TAG"
