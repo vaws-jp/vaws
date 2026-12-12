@@ -78,6 +78,9 @@ separate implementation is explicitly requested.
   `test/unit/`.
 - Add or update tests when changing parsing, layout, resource lookup, or SVG
   rendering behavior.
+- When changing `docs/src`, sync the affected Markdown pages into the adjacent
+  `vaws-vscode-extension/docs/vaws` corpus and verify its documentation RAG
+  retrieval tests (`test/docs-rag-index.test.ts`).
 - Preserve XML escaping and verify generated SVG output for rendering changes.
 - Keep embedded resource paths aligned with files under `etc/vaws/`.
 - Avoid adding dependencies or changing public CLI behavior unless required by
