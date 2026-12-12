@@ -1,6 +1,5 @@
 module global
 
-import json
 import os
 import strings
 import time
@@ -147,11 +146,51 @@ fn (rcvr Logger) log(level LogLevel, code string, msg string, fields map[string]
 	}
 	mut line := ''
 	if rcvr.config.structured {
-		line = json.encode(entry)
+		line = entry.to_json()
 	} else {
 		line = '[${entry.timestamp}] [${entry.level}] [${padded_code(code)}] [${entry.component}/${entry.service}] ${entry.message}'
 	}
 	rcvr.write(line)
+}
+
+fn (rcvr LogEntry) to_json() string {
+	mut out := strings.new_builder(256)
+	out.write_string('{"timestamp":${json_string(rcvr.timestamp)}')
+	out.write_string(',"level":${json_string(rcvr.level)}')
+	out.write_string(',"code":${json_string(rcvr.code)}')
+	out.write_string(',"component":${json_string(rcvr.component)}')
+	out.write_string(',"service":${json_string(rcvr.service)}')
+	out.write_string(',"message":${json_string(rcvr.message)}')
+	out.write_string(',"fields":{')
+	mut first := true
+	for key, value in rcvr.fields {
+		if !first {
+			out.write_u8(`,`)
+		}
+		first = false
+		out.write_string('${json_string(key)}:${json_string(value)}')
+	}
+	out.write_string('},"error":${json_string(rcvr.error)}}')
+	return out.str()
+}
+
+fn json_string(value string) string {
+	mut out := strings.new_builder(value.len + 2)
+	out.write_u8(`"`)
+	for ch in value.bytes() {
+		match ch {
+			`"` { out.write_string('\\"') }
+			`\\` { out.write_string('\\\\') }
+			`\b` { out.write_string('\\b') }
+			`\f` { out.write_string('\\f') }
+			`\n` { out.write_string('\\n') }
+			`\r` { out.write_string('\\r') }
+			`\t` { out.write_string('\\t') }
+			else { out.write_u8(ch) }
+		}
+	}
+	out.write_u8(`"`)
+	return out.str()
 }
 
 fn (rcvr LogLevel) label() string {
