@@ -12,43 +12,7 @@ const packageJson = require(path.join(packageRoot, 'package.json'));
 const downloadTimeoutMilliseconds = 30_000;
 const maximumChecksumBytes = 4_096;
 
-const supportedTargets = new Set([
-  'darwin/amd64',
-  'darwin/arm64',
-  'linux/amd64',
-  'linux/arm64',
-  'win32/amd64',
-  'win32/arm64',
-]);
-
-function targetArch() {
-  switch (process.arch) {
-    case 'x64':
-      return 'amd64';
-    case 'arm64':
-      return 'arm64';
-    default:
-      return process.arch;
-  }
-}
-
-function target() {
-  return `${process.platform}/${targetArch()}`;
-}
-
-function binaryPlatform() {
-  return process.platform === 'win32' ? 'windows' : process.platform;
-}
-
-function isSourceCheckout() {
-  return fs.existsSync(path.join(packageRoot, '.git'));
-}
-
-function binaryName() {
-  const arch = targetArch();
-  const suffix = process.platform === 'win32' ? '.exe' : '';
-  return `vaws-${binaryPlatform()}-${arch}${suffix}`;
-}
+const { binaryName } = require('./platform.cjs');
 
 function releaseTag() {
   if (process.env.VAWS_NPM_RELEASE_TAG) return process.env.VAWS_NPM_RELEASE_TAG;
@@ -223,24 +187,25 @@ async function installBinary(options) {
 }
 
 async function main() {
-  if (!supportedTargets.has(target())) {
-    throw new Error(`unsupported platform/architecture: ${process.platform}/${process.arch}`);
-  }
+  if (process.env.VAWS_NPM_SKIP_DOWNLOAD) return;
+  if (process.env.npm_lifecycle_event !== 'install:native' &&
+      fs.existsSync(path.join(packageRoot, '.git'))) return;
 
-  const name = binaryName();
+  const name = binaryName(
+    process.env.npm_config_os || process.platform,
+    process.env.npm_config_cpu || process.arch,
+  );
   const nativeDir = path.join(packageRoot, 'bin', 'native');
   const destination = path.join(nativeDir, name);
 
-  if (process.env.VAWS_NPM_SKIP_DOWNLOAD) return;
-  if (isSourceCheckout()) return;
-
   const releaseURL = `https://github.com/vaws-jp/vaws/releases/download/${releaseTag()}`;
-  await installBinary({
+  const { status } = await installBinary({
     name,
     destination,
     binaryURL: `${releaseURL}/${name}`,
     checksumURL: `${releaseURL}/${name}.sha256`,
   });
+  console.log(`vaws: ${name} ${status}`);
 }
 
 if (require.main === module) {

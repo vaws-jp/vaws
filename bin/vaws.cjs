@@ -6,47 +6,20 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const packageRoot = path.resolve(__dirname, '..');
-const supportedTargets = new Set([
-  'darwin/amd64',
-  'darwin/arm64',
-  'linux/amd64',
-  'linux/arm64',
-  'win32/amd64',
-  'win32/arm64',
-]);
+const { binaryName } = require('../scripts/npm/platform.cjs');
 
-function targetArch() {
-  switch (process.arch) {
-    case 'x64':
-      return 'amd64';
-    case 'arm64':
-      return 'arm64';
-    default:
-      return process.arch;
-  }
-}
-
-function target() {
-  return `${process.platform}/${targetArch()}`;
-}
-
-function binaryPlatform() {
-  return process.platform === 'win32' ? 'windows' : process.platform;
-}
-
-if (!supportedTargets.has(target())) {
-  console.error(`vaws does not provide a native binary for ${process.platform}/${process.arch}.`);
+let executable;
+try {
+  executable = binaryName();
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
-
-const executable = process.platform === 'win32'
-  ? `vaws-${binaryPlatform()}-${targetArch()}.exe`
-  : `vaws-${binaryPlatform()}-${targetArch()}`;
 const binary = path.join(__dirname, 'native', executable);
 
 if (!fs.existsSync(binary)) {
   console.error(`vaws native binary is not installed for ${process.platform}/${process.arch}.`);
-  console.error('Reinstall the package, or run npm run build:npm-binaries from a source checkout.');
+  console.error('Run npm rebuild @vaws-jp/vaws, or npm run install:native from a source checkout.');
   process.exit(1);
 }
 

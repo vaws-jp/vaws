@@ -17,6 +17,27 @@ A declarative Diagram-as-Code engine written in V, with AWS architecture support
 - Convert fenced XML diagrams in Markdown to SVG and embed them with `render markdown`.
 - Process V1/V2 XML profiles with a shared layout and rendering engine.
 
+## npm installation
+
+Once published, install the CLI with Node.js 24+ and npm 11+:
+
+```sh
+npm install -g @vaws-jp/vaws
+```
+
+The postinstall script downloads the matching GitHub Release binary for macOS,
+Linux or Windows on x64 or arm64 and verifies its SHA-256 before installation.
+Keep lifecycle scripts enabled, or run `npm rebuild -g @vaws-jp/vaws` after
+enabling them. Set `VAWS_NPM_SKIP_DOWNLOAD=1` to skip the download.
+
+In a Git checkout, automatic downloads are disabled to preserve local builds.
+Run `npm run install:native` to install the matching release into `bin/native`,
+then run `node bin/vaws.cjs version`. If the version has no release yet, set
+`VAWS_NPM_RELEASE_TAG` to an existing release tag or build from source.
+To stage a binary for another machine, use for example
+`npm --os=linux --cpu=arm64 run install:native`. The launcher always selects
+the binary for the running Node.js process.
+
 ## Development
 
 V 0.5.3 or later is required. The current build and tests are verified with
