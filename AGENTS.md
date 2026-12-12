@@ -84,3 +84,5 @@ separate implementation is explicitly requested.
   the task.
 - Do not overwrite or remove existing user data or generated artifacts unless
   the requested change requires it.
+- Commit each cohesive change in a small, focused commit; keep unrelated work
+  in separate commits. Do not push unless explicitly requested.
