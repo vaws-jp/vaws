@@ -344,7 +344,7 @@ fn test_connection_endpoint_children_render_at_independent_anchor_positions() {
 }
 
 fn test_parallel_connections_with_same_endpoints_are_spread_evenly() {
-	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="200" padding="0"><row gap="20"><col span="3"><rectangle id="source"/></col><col weight="9"><rectangle id="target"/></col></row><connection id="parallel-1" src="source" dst="target" kind="route" parallel="true"/><connection id="parallel-2" src="source" dst="target" kind="traffic" parallel="true"/><connection id="parallel-3" src="source" dst="target" kind="traffic" parallel="true"/></frame></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="200" padding="0"><row gap="20"><col span="3"><rectangle id="source"/></col><col weight="9"><rectangle id="target"/></col></row><connection id="parallel" src="source" dst="target" kind="route" parallel="3"/></frame></vaws>') or {
 		assert false, err.msg()
 		return
 	}
@@ -353,20 +353,53 @@ fn test_parallel_connections_with_same_endpoints_are_spread_evenly() {
 		return
 	}
 	rectangles := plans[0].ops.filter(it.kind == 'rect')
-	connections := plans[0].ops.filter(it.kind == 'line' && it.id.starts_with('parallel-'))
+	connections := plans[0].ops.filter(it.kind == 'line' && it.id.starts_with('parallel'))
 	assert connections.len == 3
-	assert rectangles[0].y + rectangles[0].height / 2 == rectangles[1].y +
-		rectangles[1].height / 2
 	for connection in connections {
 		assert connection.points[0].x == rectangles[0].x + rectangles[0].width
-		assert connection.points[0].y == rectangles[0].y + rectangles[0].height / 2
 		assert connection.points[connection.points.len - 1].x == rectangles[1].x
-		assert connection.points[connection.points.len - 1].y == rectangles[1].y +
-			rectangles[1].height / 2
 	}
-	assert connections[0].points[1].y == rectangles[0].y + rectangles[0].height / 2 - 4
-	assert connections[1].points[1].y == rectangles[0].y + rectangles[0].height / 2
-	assert connections[2].points[1].y == rectangles[0].y + rectangles[0].height / 2 + 4
+	assert connections[0].points[0].y != connections[1].points[0].y
+	assert connections[1].points[0].y != connections[2].points[0].y
+	assert connections[0].points[connections[0].points.len - 1].y != connections[1].points[connections[1].points.len - 1].y
+	assert connections[1].points[connections[1].points.len - 1].y != connections[2].points[connections[2].points.len - 1].y
+	assert connections[0].points[1].y == connections[0].points[0].y - 4
+	assert connections[1].points[1].y == connections[1].points[0].y
+	assert connections[2].points[1].y == connections[2].points[0].y + 4
+}
+
+fn test_parallel_anchor_capacity_counts_previously_used_points() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="220" padding="0"><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target" src-side="right" parallel="3"/><connection src="source" dst="target" src-side="right" parallel="3"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(doc, 'light') or {
+		assert err.msg().contains('only 2 are available')
+		return
+	}
+	assert false, 'expected reused anchor capacity to be rejected'
+
+	too_many_doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="220" padding="0"><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target" parallel="21"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(too_many_doc, 'light') or {
+		assert err.msg().contains('only 20 are available')
+		return
+	}
+	assert false, 'expected parallel count beyond all anchor points to fail'
+}
+
+fn test_explicit_anchor_points_cannot_be_reused() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="220" padding="0"><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target" src-anchor="right-3"/><connection src="source" dst="target" src-anchor="right-3"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(doc, 'light') or {
+		assert err.msg().contains('assigned to multiple connections')
+		return
+	}
+	assert false, 'expected duplicate anchor point to fail'
 }
 
 fn test_v2_inherits_root_item_size_and_frame_padding() {

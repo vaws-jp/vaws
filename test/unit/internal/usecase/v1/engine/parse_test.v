@@ -117,14 +117,20 @@ fn test_connection_endpoint_children_reject_ambiguous_values() {
 }
 
 fn test_parallel_connection_attribute_is_typed_and_validated() {
-	doc := engine_for_tests().parse_document('<vaws version="2"><frame><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target" parallel="true"/></frame></vaws>') or {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target" parallel="3"/></frame></vaws>') or {
 		assert false, err.msg()
 		return
 	}
-	assert doc.semantic.frames[0].layers[0].connections[0].parallel
+	assert doc.semantic.frames[0].layers[0].connections[0].parallel == 3
+
+	engine_for_tests().parse_document('<frame><connection src="source" dst="target" parallel="0"/></frame>') or {
+		assert err.msg().contains('parallel must be a positive integer')
+		return
+	}
+	assert false, 'expected non-positive parallel count to fail'
 
 	engine_for_tests().parse_document('<frame><connection src="source" dst="target" parallel="sometimes"/></frame>') or {
-		assert err.msg().contains('parallel must be true or false')
+		assert err.msg().contains('parallel must be an integer')
 		return
 	}
 	assert false, 'expected invalid parallel value to fail'

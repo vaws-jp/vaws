@@ -3,7 +3,6 @@ module engine
 import internal.config
 import math
 import internal.entity.request
-import internal.entity.model.ast
 import internal.entity.model.common
 
 fn orthogonal_route_points(mut input request.RouteContext) []common.Point {
@@ -78,14 +77,4 @@ fn find_route_cells(mut input request.RouteContext) []int {
 	input.start = start_y * input.columns + start_x
 	input.goal = target_y * input.columns + target_x
 	return breadth_first_route(mut input)
-}
-
-fn has_matching_route(connections []ast.Node, src string, dst string) bool {
-	for connection in connections {
-		if connection.attr('kind') == 'route' && endpoint_id(connection.attr('src')) == src
-			&& endpoint_id(connection.attr('dst')) == dst {
-			return true
-		}
-	}
-	return false
 }

@@ -48,7 +48,6 @@ pub const default_item_grid_single_row_extra_height = 26.0
 pub const default_item_grid_minimum_row_height = 64.0
 pub const default_item_grid_row_height_scale = 2.2
 pub const default_route_clearance = 6.0
-pub const default_traffic_offset = 4.0
 pub const default_parallel_connection_offset = 4.0
 pub const max_route_grid_size = 128.0
 pub const max_route_nodes = 100000

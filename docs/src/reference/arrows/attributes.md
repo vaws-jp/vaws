@@ -3,7 +3,7 @@
 | Attribute | Values | Default |
 |---|---|---|
 | `kind` | `connection`, `route`, `traffic`, or omitted | normal connection |
-| `parallel` | `true`, `false` (`1` / `0` aliases) | `false`; opt into a shared parallel bundle |
+| `parallel` | Positive integer | `1`; number of routes with distinct endpoint anchors |
 | `color` | six-digit `#RRGGBB` | depends on `kind` |
 | `stroke-width`, `width` | positive number | `1` |
 | `stroke-style` | `solid`, `dashed`, `dotted` | `solid` |

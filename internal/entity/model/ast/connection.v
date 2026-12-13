@@ -8,7 +8,7 @@ pub struct Connection {
 pub mut:
 	source   Endpoint
 	target   Endpoint
-	parallel bool
+	parallel int = 1
 	style    common.LineStyle
 	routing  Routing
 }

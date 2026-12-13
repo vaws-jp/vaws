@@ -19,4 +19,5 @@ pub mut:
 	centers      map[string]common.Point
 	bounds       map[string]common.Bounds
 	ports        map[string]bool
+	endpoint_ids map[string]string
 }

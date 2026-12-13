@@ -8,15 +8,18 @@ import internal.entity.model.common
 fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	mut context := request.ConnectionContext{
-		theme:   plan.theme
-		centers: map[string]common.Point{}
-		bounds:  map[string]common.Bounds{}
-		ports:   map[string]bool{}
+		theme:        plan.theme
+		centers:      map[string]common.Point{}
+		bounds:       map[string]common.Bounds{}
+		ports:        map[string]bool{}
+		endpoint_ids: map[string]string{}
 	}
 	index_plan_endpoints(plan, mut context)
 	mut connections := []ast.Node{}
 	collect_layered_connections(frame, 'default', mut connections)
 	context.connections = connections
+	reserved_anchor_points := reserve_explicit_anchor_points(connections, context)!
+	mut used_anchor_points := map[string][]int{}
 	mut connection_index := 0
 	for connection in connections {
 		first_op := plan.ops.len
@@ -28,7 +31,8 @@ fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 			logger.debug('IUVECLC0002', '${connection.attr('src')} -> ${connection.attr('dst')}')
 			context.connection = connection
 			context.index = connection_index
-			append_routed_connection(mut context, mut plan)!
+			append_routed_connection(mut context, reserved_anchor_points,
+				mut used_anchor_points, mut plan)!
 		}
 		display := analyze_display(connection)!
 		for index in first_op .. plan.ops.len {
@@ -62,6 +66,7 @@ fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext)
 		if op.id == '' {
 			continue
 		}
+		context.endpoint_ids[op.id] = op.id
 		if op.kind in ['rect', 'ellipse', 'item', 'group'] {
 			center := common.Point{
 				x: op.x + op.width / 2
@@ -77,6 +82,7 @@ fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext)
 			if op.endpoint_alias != '' {
 				context.centers[op.endpoint_alias] = center
 				context.bounds[op.endpoint_alias] = context.bounds[op.id]
+				context.endpoint_ids[op.endpoint_alias] = op.id
 			}
 		} else if op.kind == 'port' {
 			context.centers[op.id] = common.Point{
@@ -125,22 +131,158 @@ fn append_direct_line(connection ast.Node, mut plan common.Plan) ! {
 	}
 }
 
-fn append_routed_connection(mut context request.ConnectionContext, mut plan common.Plan) ! {
+fn append_routed_connection(
+	mut context request.ConnectionContext,
+	reserved_anchor_points map[string][]int,
+	mut used_anchor_points map[string][]int,
+	mut plan common.Plan
+) ! {
 	connection := context.connection
-	context.source_id = endpoint_id(connection.attr('src'))
-	context.target_id = endpoint_id(connection.attr('dst'))
+	source_reference_id := endpoint_id(connection.attr('src'))
+	target_reference_id := endpoint_id(connection.attr('dst'))
+	context.source_id = context.endpoint_ids[source_reference_id] or { source_reference_id }
+	context.target_id = context.endpoint_ids[target_reference_id] or { target_reference_id }
 	if context.source_id !in context.centers {
 		return error('connection source `${context.source_id}` was not found')
 	}
 	if context.target_id !in context.centers {
 		return error('connection destination `${context.target_id}` was not found')
 	}
-	context.source = resolve_connection_endpoint(context, true)!
-	context.target = resolve_connection_endpoint(context, false)!
 	context.kind = validated_connection_kind(connection)!
 	context.stroke_style = connection_stroke_style(connection)!
-	context.points = routed_connection_points(context, plan)!
-	plan.ops << routed_connection_op(context)!
+	parallel_count := connection_parallel_count(connection)!
+	source_anchors := connection_endpoint_anchors(context, true, parallel_count,
+		reserved_anchor_points,
+		mut used_anchor_points)!
+	target_anchors := connection_endpoint_anchors(context, false, parallel_count,
+		reserved_anchor_points,
+		mut used_anchor_points)!
+	for parallel_index in 0 .. parallel_count {
+		mut parallel_context := context
+		parallel_context.connection = connection_with_anchors(connection,
+			source_anchors[parallel_index], target_anchors[parallel_index])
+		parallel_context.source = resolve_connection_endpoint(parallel_context, true)!
+		parallel_context.target = resolve_connection_endpoint(parallel_context, false)!
+		parallel_context.points = routed_connection_points(parallel_context, plan,
+			parallel_index)!
+		plan.ops << routed_connection_op(parallel_context, parallel_index, parallel_count)!
+	}
+}
+
+fn connection_parallel_count(connection ast.Node) !int {
+	return analyze_parallel_count(connection.attr('parallel'))
+}
+
+fn connection_endpoint_anchors(
+	context request.ConnectionContext,
+	is_source bool,
+	count int,
+	reserved_anchor_points map[string][]int,
+	mut used_anchor_points map[string][]int
+) ![]string {
+	id := if is_source { context.source_id } else { context.target_id }
+	point_owner := context.endpoint_ids[id] or { id }
+	other_id := if is_source { context.target_id } else { context.source_id }
+	if id in context.ports {
+		used := used_anchor_points[point_owner] or { []int{} }
+		if count > 1 || used.len > 0 {
+			return error('connection endpoint `${id}` is a port with only one available connection point')
+		}
+		used_anchor_points[point_owner] = [0]
+		return ['']
+	}
+	box := context.bounds[id] or { return error('connection endpoint `${id}` has no bounds') }
+	other := context.centers[other_id] or {
+		return error('connection endpoint `${other_id}` was not found')
+	}
+	side_attr := if is_source { 'src-side' } else { 'dst-side' }
+	anchor_attr := if is_source { 'src-anchor' } else { 'dst-anchor' }
+	side_text := context.connection.attr(side_attr)
+	anchor_text := context.connection.attr(anchor_attr)
+	side := resolve_connection_side(box, side_text, anchor_text, other)!
+	position := connection_anchor_position(anchor_text)!
+	fixed_side := (side_text != '' && side_text != 'auto') || anchor_text.contains('-')
+	pin_preferred := anchor_text != ''
+	anchor_slot := if anchor_text.contains('-') {
+		anchor_text
+	} else if anchor_text != '' {
+		'${side}-${anchor_text}'
+	} else {
+		'${side}-center'
+	}
+	return allocate_connection_anchor_points(point_owner, box, side, position, anchor_slot,
+		fixed_side, pin_preferred, count, reserved_anchor_points[point_owner] or { []int{} },
+		mut used_anchor_points)
+}
+
+fn reserve_explicit_anchor_points(
+	connections []ast.Node,
+	context request.ConnectionContext
+) !map[string][]int {
+	mut reserved := map[string][]int{}
+	mut connection_index := 0
+	for connection in connections {
+		if connection.tag == 'line' {
+			continue
+		}
+		connection_index++
+		mut current := context
+		current.connection = connection
+		current.index = connection_index
+		source_reference_id := endpoint_id(connection.attr('src'))
+		target_reference_id := endpoint_id(connection.attr('dst'))
+		current.source_id = current.endpoint_ids[source_reference_id] or {
+			source_reference_id
+		}
+		current.target_id = current.endpoint_ids[target_reference_id] or {
+			target_reference_id
+		}
+		for is_source in [true, false] {
+			id := if is_source { current.source_id } else { current.target_id }
+			if id in current.ports {
+				continue
+			}
+			anchor_attr := if is_source { 'src-anchor' } else { 'dst-anchor' }
+			anchor_text := connection.attr(anchor_attr)
+			if anchor_text == '' {
+				continue
+			}
+			other_id := if is_source { current.target_id } else { current.source_id }
+			box := current.bounds[id] or {
+				return error('connection endpoint `${id}` has no bounds')
+			}
+			other := current.centers[other_id] or {
+				return error('connection endpoint `${other_id}` was not found')
+			}
+			side_attr := if is_source { 'src-side' } else { 'dst-side' }
+			side := resolve_connection_side(box, connection.attr(side_attr), anchor_text, other)!
+			position := connection_anchor_position(anchor_text)!
+			anchor_index := connection_anchor_index(side, position)
+			point_owner := current.endpoint_ids[id] or { id }
+			mut endpoint_points := reserved[point_owner] or { []int{} }
+			if anchor_index in endpoint_points {
+				return error('connection endpoint `${id}` anchor `${anchor_text}` is assigned to multiple connections')
+			}
+			endpoint_points << anchor_index
+			reserved[point_owner] = endpoint_points
+		}
+	}
+	return reserved
+}
+
+fn connection_with_anchors(connection ast.Node, source_anchor string, target_anchor string) ast.Node {
+	mut attrs := connection.attrs.clone()
+	if source_anchor != '' {
+		attrs['src-anchor'] = source_anchor
+		attrs.delete('src-side')
+	}
+	if target_anchor != '' {
+		attrs['dst-anchor'] = target_anchor
+		attrs.delete('dst-side')
+	}
+	mut parallel_connection := connection
+	parallel_connection.attrs = attrs
+	return parallel_connection
 }
 
 fn validated_connection_kind(connection ast.Node) !string {
@@ -167,8 +309,11 @@ fn connection_stroke_style(connection ast.Node) !string {
 	return stroke_style
 }
 
-fn routed_connection_points(route request.ConnectionContext, plan common.Plan) ![]common.Point {
-	logger := config.load().logger()
+fn routed_connection_points(
+	route request.ConnectionContext,
+	plan common.Plan,
+	parallel_index int
+) ![]common.Point {
 	mut route_ctx := request.RouteContext{
 		source:       route.source
 		target:       route.target
@@ -183,87 +328,68 @@ fn routed_connection_points(route request.ConnectionContext, plan common.Plan) !
 			'connection grid')!
 	}
 	mut points := orthogonal_route_points(mut route_ctx)
-	parallel_bundle := has_parallel_connection_peers(route.connection, route.connections)!
-	mut offset := parallel_connection_offset(route.connection, route.connections, route.index)!
-	if route.kind == 'traffic'
-		&& has_matching_route(route.connections, route.source_id, route.target_id)
-		&& !parallel_bundle {
-		logger.debug('IUVECRCP0001', 'offsetting duplicate route ${route.source_id} -> ${route.target_id}')
-		offset += config.default_traffic_offset
-	}
+	offset := parallel_route_offset(route, parallel_index)!
 	if offset != 0 {
 		points = offset_route_points(points, offset)
 	}
 	return points
 }
 
-fn parallel_connection_offset(
-	connection ast.Node,
-	connections []ast.Node,
-	connection_index int
-) !f64 {
-	if !parse_bool(connection.attr('parallel'), false, 'parallel')! {
-		return 0
-	}
-	source_id := endpoint_id(connection.attr('src'))
-	target_id := endpoint_id(connection.attr('dst'))
+fn parallel_route_offset(route request.ConnectionContext, parallel_index int) !f64 {
+	source_id := route.source_id
+	target_id := route.target_id
 	mut parallel_count := 0
-	mut parallel_position := -1
+	mut parallel_start := 0
 	mut current_connection_index := 0
-	for candidate in connections {
+	for candidate in route.connections {
 		if candidate.tag == 'line' {
 			continue
 		}
 		current_connection_index++
-		if !parse_bool(candidate.attr('parallel'), false, 'parallel')!
-			|| endpoint_id(candidate.attr('src')) != source_id
-			|| endpoint_id(candidate.attr('dst')) != target_id {
+		candidate_source_id := route.endpoint_ids[endpoint_id(candidate.attr('src'))] or {
+			endpoint_id(candidate.attr('src'))
+		}
+		candidate_target_id := route.endpoint_ids[endpoint_id(candidate.attr('dst'))] or {
+			endpoint_id(candidate.attr('dst'))
+		}
+		if candidate_source_id != source_id || candidate_target_id != target_id {
 			continue
 		}
-		if current_connection_index == connection_index {
-			parallel_position = parallel_count
+		candidate_count := connection_parallel_count(candidate)!
+		if current_connection_index < route.index {
+			parallel_start += candidate_count
 		}
-		parallel_count++
+		parallel_count += candidate_count
 	}
-	if parallel_count < 2 || parallel_position < 0 {
+	if parallel_count < 2 {
 		return 0
 	}
-	centered_position := f64(parallel_position) - f64(parallel_count - 1) / 2
+	position := parallel_start + parallel_index
+	centered_position := f64(position) - f64(parallel_count - 1) / 2
 	return centered_position * config.default_parallel_connection_offset
 }
 
-fn has_parallel_connection_peers(connection ast.Node, connections []ast.Node) !bool {
-	if !parse_bool(connection.attr('parallel'), false, 'parallel')! {
-		return false
-	}
-	source_id := endpoint_id(connection.attr('src'))
-	target_id := endpoint_id(connection.attr('dst'))
-	mut parallel_count := 0
-	for candidate in connections {
-		if candidate.tag == 'line'
-			|| !parse_bool(candidate.attr('parallel'), false, 'parallel')!
-			|| endpoint_id(candidate.attr('src')) != source_id
-			|| endpoint_id(candidate.attr('dst')) != target_id {
-			continue
-		}
-		parallel_count++
-		if parallel_count > 1 {
-			return true
-		}
-	}
-	return false
-}
-
-fn routed_connection_op(route request.ConnectionContext) !common.DrawOp {
+fn routed_connection_op(
+	route request.ConnectionContext,
+	parallel_index int,
+	parallel_count int
+) !common.DrawOp {
 	connection := route.connection
+	base_label := if connection.attr('label') != '' {
+		connection.attr('label')
+	} else {
+		connection_label(route.index)
+	}
+	label := if parallel_count > 1 { '${base_label}-${parallel_index + 1}' } else { base_label }
+	id := if connection.attr('id') != '' && parallel_index > 0 {
+		'${connection.attr('id')}-parallel-${parallel_index + 1}'
+	} else {
+		connection.attr('id')
+	}
 	return common.DrawOp{
 		kind:         'line'
-		id:           connection.attr('id')
-		label:        if connection.attr('label') != '' {
-			connection.attr('label')
-		} else {
-			connection_label(route.index)
-		}
+		id:           id
+		label:        label
 		x:            route.source.x
 		y:            route.source.y
 		x2:           route.target.x

@@ -391,7 +391,11 @@ fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! 
 					node.attr('dst-anchor'))!
 				anchor_ratio: analyze_anchor_ratio(node.attr('dst-anchor'))!
 			}
-			parallel: parse_bool(node.attr('parallel'), false, 'parallel')!
+			parallel: if node.tag == 'connection' {
+				analyze_parallel_count(node.attr('parallel'))!
+			} else {
+				1
+			}
 			style:    common.LineStyle{
 				color:     optional_string(node.attr('color'))
 				width:     dimension_value(node.attr('stroke-width'), 1.0, 'stroke width')!
@@ -580,6 +584,14 @@ fn analyze_connection_anchor(side string, anchor string) !ast.Anchor {
 		return analyze_anchor(anchor)
 	}
 	return .auto
+}
+
+fn analyze_parallel_count(value string) !int {
+	count := dimension_int(value, 1, 'parallel')!
+	if count < 1 {
+		return error('parallel must be a positive integer')
+	}
+	return count
 }
 
 fn analyze_anchor_ratio(value string) !f64 {
