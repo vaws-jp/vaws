@@ -42,32 +42,51 @@
     </row>
 
     <!-- These transparent junctions sit in the gaps between the service tiers. -->
-    <anchor id="client-aggregate" x="400" y="280" width="24" height="360" points-per-side="8" />
-    <anchor id="service-aggregate" x="786" y="280" width="24" height="360" points-per-side="8" />
-    <anchor id="data-aggregate" x="1172" y="280" width="24" height="360" points-per-side="8" />
+    <anchor id="client-aggregate" x="400" y="80" width="24" height="380" points-per-side="8" />
+    <anchor id="service-aggregate" x="786" y="80" width="24" height="380" points-per-side="8" />
+    <anchor id="data-aggregate" x="1172" y="80" width="24" height="380" points-per-side="8" />
 
     <connections grid="12">
-      <connection src="web-users" dst="client-aggregate" kind="traffic" color="#0284C7" />
-      <connection src="mobile-users" dst="client-aggregate" kind="traffic" color="#0284C7" />
-      <connection src="partner-api" dst="client-aggregate" kind="traffic" color="#7C3AED" />
-      <connection src="client-aggregate" dst="cdn" kind="route" />
-      <connection src="cdn" dst="waf" kind="traffic" color="#2563EB" />
-      <connection src="waf" dst="api-gateway" kind="traffic" color="#2563EB" />
+      <connection src="web-users" dst="client-aggregate" kind="traffic" color="#0284C7"
+                  src-side="right" dst-anchor="left-1" />
+      <connection src="mobile-users" dst="client-aggregate" kind="traffic" color="#0284C7"
+                  src-side="right" dst-anchor="left-3" />
+      <connection src="partner-api" dst="client-aggregate" kind="traffic" color="#7C3AED"
+                  src-side="right" dst-anchor="left-5" />
+      <connection src="client-aggregate" dst="cdn" kind="route"
+                  src-anchor="right-1" dst-side="left" />
+      <connection src="cdn" dst="waf" kind="traffic" color="#2563EB"
+                  src-side="bottom" dst-side="top" />
+      <connection src="waf" dst="api-gateway" kind="traffic" color="#2563EB"
+                  src-side="bottom" dst-side="top" />
 
       <!-- Three separately anchored lanes represent independent gateway flows. -->
-      <connection src="api-gateway" dst="service-aggregate" kind="traffic" color="#059669" parallel="3" />
-      <connection src="service-aggregate" dst="orders" kind="traffic" color="#059669" />
-      <connection src="service-aggregate" dst="billing" kind="traffic" color="#059669" />
-      <connection src="service-aggregate" dst="inventory" kind="traffic" color="#059669" />
-      <connection src="service-aggregate" dst="worker" kind="traffic" color="#D97706" />
+      <connection src="api-gateway" dst="service-aggregate" kind="traffic" color="#059669"
+                  src-anchor="right-3" dst-anchor="left-5" parallel="3" />
 
-      <!-- Anchor-to-anchor links keep the shared event/data paths consolidated. -->
-      <connection src="service-aggregate" dst="data-aggregate" kind="route" parallel="2" />
-      <connection src="data-aggregate" dst="orders-db" kind="traffic" color="#DC2626" />
-      <connection src="data-aggregate" dst="cache" kind="traffic" color="#DC2626" />
-      <connection src="data-aggregate" dst="event-bus" kind="traffic" color="#D97706" />
-      <connection src="event-bus" dst="worker" kind="traffic" color="#D97706" stroke-style="dashed" />
-      <connection src="orders-db" dst="archive" kind="traffic" color="#7C3AED" stroke-style="dotted" />
+      <!-- Reserve the shared service-to-data trunk before fan-out connections. -->
+      <connection src="service-aggregate" dst="data-aggregate" kind="route"
+                  src-side="right" dst-side="left" parallel="2" />
+      <connection src="service-aggregate" dst="orders" kind="traffic" color="#059669"
+                  src-side="right" dst-side="left" />
+      <connection src="service-aggregate" dst="billing" kind="traffic" color="#059669"
+                  src-side="right" dst-side="left" />
+      <connection src="service-aggregate" dst="inventory" kind="traffic" color="#059669"
+                  src-side="right" dst-side="left" />
+      <connection src="service-aggregate" dst="worker" kind="traffic" color="#D97706"
+                  src-side="right" dst-side="left" />
+
+      <!-- The data junction fans out to persistence and event services. -->
+      <connection src="data-aggregate" dst="orders-db" kind="traffic" color="#DC2626"
+                  src-side="right" dst-side="left" />
+      <connection src="data-aggregate" dst="cache" kind="traffic" color="#DC2626"
+                  src-side="right" dst-side="left" />
+      <connection src="data-aggregate" dst="event-bus" kind="traffic" color="#D97706"
+                  src-side="right" dst-side="left" />
+      <connection src="event-bus" dst="worker" kind="traffic" color="#D97706"
+                  src-side="left" dst-side="right" stroke-style="dashed" />
+      <connection src="orders-db" dst="archive" kind="traffic" color="#7C3AED"
+                  src-side="bottom" dst-side="top" stroke-style="dotted" />
     </connections>
   </frame>
 </vaws>
