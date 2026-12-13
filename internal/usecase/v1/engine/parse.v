@@ -10,7 +10,8 @@ fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast
 		logger.error('IUVEPPDWL0002', err.msg())
 		return error('invalid XML: ${err}')
 	}
-	root := to_node(parsed.root)
+	mut root := to_node(parsed.root)
+	normalize_connection_endpoints(mut root)!
 	validate_document_root(root) or {
 		logger.error('IUVEPPDWL0003', err.msg())
 		return err
@@ -20,6 +21,72 @@ fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast
 		syntax:   root
 		semantic: analyze_document(root)!
 	}
+}
+
+// Endpoint child elements are normalized to the connection's existing attributes
+// so layout and routing share one endpoint representation.
+fn normalize_connection_endpoints(mut node ast.Node) ! {
+	if node.tag == 'connection' {
+		for endpoint_name in ['src', 'dst'] {
+			mut endpoint_index := -1
+			for index, child in node.children {
+				if child.tag != endpoint_name {
+					continue
+				}
+				if endpoint_index >= 0 {
+					return error('<connection> supports at most one <${endpoint_name}> child')
+				}
+				endpoint_index = index
+			}
+			if endpoint_index < 0 {
+				continue
+			}
+			if node.attr(endpoint_name) != '' {
+				return error('use either the ${endpoint_name} attribute or <${endpoint_name}> child')
+			}
+			endpoint := node.children[endpoint_index]
+			node.attrs[endpoint_name] = connection_endpoint_reference(endpoint)!
+			for field in ['side', 'anchor'] {
+				value := endpoint.attr(field)
+				if value == '' {
+					continue
+				}
+				attribute_name := '${endpoint_name}-${field}'
+				if node.attr(attribute_name) != '' {
+					return error('use either ${attribute_name} or <${endpoint_name} ${field}="...">')
+				}
+				node.attrs[attribute_name] = value
+			}
+		}
+	}
+	for mut child in node.children {
+		normalize_connection_endpoints(mut child)!
+	}
+}
+
+fn connection_endpoint_reference(endpoint ast.Node) !string {
+	mut reference_attribute := ''
+	mut reference_value := ''
+	for name in ['id', 'ref', 'name', 'target'] {
+		value := endpoint.attr(name)
+		if value == '' {
+			continue
+		}
+		if reference_attribute != '' {
+			return error('<${endpoint.tag}> accepts only one of id, ref, name, or target')
+		}
+		reference_attribute = name
+		reference_value = value
+	}
+	text := endpoint.text.trim_space()
+	if text != '' && reference_attribute != '' {
+		return error('<${endpoint.tag}> must use either text or an endpoint reference attribute')
+	}
+	reference := if text != '' { text } else { reference_value }
+	if reference == '' {
+		return error('<${endpoint.tag}> requires text or an id, ref, name, or target attribute')
+	}
+	return reference
 }
 
 fn validate_document_root(root ast.Node) ! {

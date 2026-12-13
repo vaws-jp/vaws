@@ -381,20 +381,14 @@ fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! 
 			Display:  analyze_display(node)!
 			source:   ast.Endpoint{
 				element_id:   endpoint_id(src)
-				anchor:       analyze_anchor(if node.attr('src-anchor') != '' {
-					node.attr('src-anchor')
-				} else {
-					node.attr('src-side')
-				})!
+				anchor:       analyze_connection_anchor(node.attr('src-side'),
+					node.attr('src-anchor'))!
 				anchor_ratio: analyze_anchor_ratio(node.attr('src-anchor'))!
 			}
 			target:   ast.Endpoint{
 				element_id:   endpoint_id(dst)
-				anchor:       analyze_anchor(if node.attr('dst-anchor') != '' {
-					node.attr('dst-anchor')
-				} else {
-					node.attr('dst-side')
-				})!
+				anchor:       analyze_connection_anchor(node.attr('dst-side'),
+					node.attr('dst-anchor'))!
 				anchor_ratio: analyze_anchor_ratio(node.attr('dst-anchor'))!
 			}
 			style:    common.LineStyle{
@@ -574,22 +568,32 @@ fn analyze_anchor(value string) !ast.Anchor {
 	}
 }
 
+fn analyze_connection_anchor(side string, anchor string) !ast.Anchor {
+	if anchor.contains('-') {
+		return analyze_anchor(anchor)
+	}
+	if side != '' {
+		return analyze_anchor(side)
+	}
+	if anchor in ['top', 'right', 'bottom', 'left'] {
+		return analyze_anchor(anchor)
+	}
+	return .auto
+}
+
 fn analyze_anchor_ratio(value string) !f64 {
-	if !value.contains('-') {
+	if value == '' {
 		return 0.5
 	}
-	parts := value.split('-')
-	if parts.len != 2 || parts[0] !in ['left', 'right', 'top', 'bottom'] {
-		return error('connection anchor must use side-1 through side-5')
+	mut position := value
+	if value.contains('-') {
+		parts := value.split('-')
+		if parts.len != 2 || parts[0] !in ['left', 'right', 'top', 'bottom'] {
+			return error('connection anchor must use side-1 through side-5')
+		}
+		position = parts[1]
 	}
-	ratio := match parts[1] {
-		'start', '1' { 0.1 }
-		'near', '2' { 0.3 }
-		'center', '3' { 0.5 }
-		'far', '4' { 0.7 }
-		'end', '5' { 0.9 }
-		else { dimension_value(parts[1], -1, 'connection anchor')! }
-	}
+	ratio := anchor_position(position)!
 	if ratio < 0 || ratio > 1 {
 		return error('connection anchor must be between 0 and 1')
 	}

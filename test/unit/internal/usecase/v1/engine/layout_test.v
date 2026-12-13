@@ -326,6 +326,23 @@ fn test_v2_uses_weighted_layout_anchors_styles_and_direct_lines() {
 	assert direct.y2 == 40
 }
 
+fn test_connection_endpoint_children_render_at_independent_anchor_positions() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="240" padding="0"><rectangle id="source" width="100" height="80"/><rectangle id="target" width="100" height="80"/><connection><src anchor="right-2">source</src><dst anchor="left-4">target</dst></connection></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	rectangles := plans[0].ops.filter(it.kind == 'rect')
+	connection := plans[0].ops.filter(it.kind == 'line')[0]
+	assert connection.x == rectangles[0].x + rectangles[0].width
+	assert connection.y == rectangles[0].y + rectangles[0].height * 0.3
+	assert connection.x2 == rectangles[1].x
+	assert connection.y2 == rectangles[1].y + rectangles[1].height * 0.7
+}
+
 fn test_v2_inherits_root_item_size_and_frame_padding() {
 	doc := engine_for_tests().parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
 		assert false, err.msg()

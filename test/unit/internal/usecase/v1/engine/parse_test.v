@@ -81,6 +81,41 @@ fn test_legacy_frame_is_normalized_to_default_layer() {
 	assert doc.semantic.frames[0].layers[0].children.len == 1
 }
 
+fn test_connection_endpoint_children_keep_independent_anchors() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame id="main"><rectangle id="web"/><rectangle id="api"/><connection><src anchor="right-2">web</src><dst side="left" anchor="4" ref="api"/></connection></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	connection := doc.syntax.children[0].children[2]
+	assert connection.attr('src') == 'web'
+	assert connection.attr('dst') == 'api'
+	assert connection.attr('src-anchor') == 'right-2'
+	assert connection.attr('dst-side') == 'left'
+	assert connection.attr('dst-anchor') == '4'
+
+	typed_connection := doc.semantic.frames[0].layers[0].connections[0]
+	assert typed_connection.source.element_id == 'web'
+	assert typed_connection.source.anchor == .right
+	assert typed_connection.source.anchor_ratio == 0.3
+	assert typed_connection.target.element_id == 'api'
+	assert typed_connection.target.anchor == .left
+	assert typed_connection.target.anchor_ratio == 0.7
+}
+
+fn test_connection_endpoint_children_reject_ambiguous_values() {
+	engine_for_tests().parse_document('<frame><connection src="web" dst="api"><src>other</src></connection></frame>') or {
+		assert err.msg().contains('either the src attribute or <src> child')
+		return
+	}
+	assert false, 'expected duplicate source syntax to fail'
+
+	engine_for_tests().parse_document('<frame><connection><src id="web" ref="api"/><dst>db</dst></connection></frame>') or {
+		assert err.msg().contains('only one of id, ref, name, or target')
+		return
+	}
+	assert false, 'expected ambiguous endpoint references to fail'
+}
+
 fn test_raw_node_segments_preserve_interleaved_text_and_cdata_order() {
 	doc := engine_for_tests().parse_document('<frame><table>alpha<![CDATA[beta]]><row><cell>gamma</cell></row>delta</table></frame>') or {
 		assert false, err.msg()
