@@ -16,4 +16,5 @@
   - [Route Traffic](examples/route-traffic.md)
   - [Line Variants](examples/line-variants.md)
   - [Junctions](examples/junctions.md)
+  - [Anchor Mesh: Event-Driven Commerce](examples/anchor-mesh.md)
   - [Tables](examples/tables.md)

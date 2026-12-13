@@ -1,0 +1,72 @@
+<vaws version="2">
+  <frame
+    id="anchor-mesh"
+    title="Event-driven commerce platform"
+    version="2026.12"
+    width="1600"
+    height="920"
+    padding="40"
+  >
+    <row height="760" gap="24">
+      <col span="3">
+        <generic-group id="clients" title="Clients &amp; Partners" icon-id="101804" height="720" padding="16" gap="24" align="middle-center">
+          <rectangle id="web-users" title="Web users" width="280" height="70" fill="#EFF6FF" />
+          <rectangle id="mobile-users" title="Mobile users" width="280" height="70" fill="#EFF6FF" />
+          <rectangle id="partner-api" title="Partner API" width="280" height="70" fill="#EFF6FF" />
+        </generic-group>
+      </col>
+      <col span="3">
+        <generic-group id="edge" title="Edge &amp; Security" icon-id="104635" height="720" padding="16" gap="24" align="middle-center">
+          <rectangle id="cdn" title="CloudFront CDN" width="280" height="70" fill="#F0F9FF" />
+          <rectangle id="waf" title="Web Application Firewall" width="280" height="70" fill="#F0F9FF" />
+          <rectangle id="api-gateway" title="API Gateway" width="280" height="70" fill="#F0F9FF" />
+        </generic-group>
+      </col>
+      <col span="3">
+        <generic-group id="services" title="Application Services" icon-id="104109" height="720" padding="16" gap="24" align="middle-center">
+          <rectangle id="orders" title="Orders" width="280" height="70" fill="#F0FDF4" />
+          <rectangle id="billing" title="Billing" width="280" height="70" fill="#F0FDF4" />
+          <rectangle id="inventory" title="Inventory" width="280" height="70" fill="#F0FDF4" />
+          <rectangle id="worker" title="Async workers" width="280" height="70" fill="#F0FDF4" />
+        </generic-group>
+      </col>
+      <col span="3">
+        <generic-group id="data-services" title="Data &amp; Events" icon-id="101767" height="720" padding="16" gap="24" align="middle-center">
+          <rectangle id="orders-db" title="Orders database" width="280" height="70" fill="#FFF7ED" />
+          <rectangle id="cache" title="Read cache" width="280" height="70" fill="#FFF7ED" />
+          <rectangle id="event-bus" title="Event bus" width="280" height="70" fill="#FFF7ED" />
+          <rectangle id="archive" title="Object archive" width="280" height="70" fill="#FFF7ED" />
+        </generic-group>
+      </col>
+    </row>
+
+    <!-- These transparent junctions sit in the gaps between the service tiers. -->
+    <anchor id="client-aggregate" x="400" y="280" width="24" height="360" points-per-side="8" />
+    <anchor id="service-aggregate" x="786" y="280" width="24" height="360" points-per-side="8" />
+    <anchor id="data-aggregate" x="1172" y="280" width="24" height="360" points-per-side="8" />
+
+    <connections grid="12">
+      <connection src="web-users" dst="client-aggregate" kind="traffic" color="#0284C7" />
+      <connection src="mobile-users" dst="client-aggregate" kind="traffic" color="#0284C7" />
+      <connection src="partner-api" dst="client-aggregate" kind="traffic" color="#7C3AED" />
+      <connection src="client-aggregate" dst="cdn" kind="route" />
+      <connection src="cdn" dst="waf" kind="traffic" color="#2563EB" />
+      <connection src="waf" dst="api-gateway" kind="traffic" color="#2563EB" />
+
+      <!-- Three separately anchored lanes represent independent gateway flows. -->
+      <connection src="api-gateway" dst="service-aggregate" kind="traffic" color="#059669" parallel="3" />
+      <connection src="service-aggregate" dst="orders" kind="traffic" color="#059669" />
+      <connection src="service-aggregate" dst="billing" kind="traffic" color="#059669" />
+      <connection src="service-aggregate" dst="inventory" kind="traffic" color="#059669" />
+      <connection src="service-aggregate" dst="worker" kind="traffic" color="#D97706" />
+
+      <!-- Anchor-to-anchor links keep the shared event/data paths consolidated. -->
+      <connection src="service-aggregate" dst="data-aggregate" kind="route" parallel="2" />
+      <connection src="data-aggregate" dst="orders-db" kind="traffic" color="#DC2626" />
+      <connection src="data-aggregate" dst="cache" kind="traffic" color="#DC2626" />
+      <connection src="data-aggregate" dst="event-bus" kind="traffic" color="#D97706" />
+      <connection src="event-bus" dst="worker" kind="traffic" color="#D97706" stroke-style="dashed" />
+      <connection src="orders-db" dst="archive" kind="traffic" color="#7C3AED" stroke-style="dotted" />
+    </connections>
+  </frame>
+</vaws>
