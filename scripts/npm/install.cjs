@@ -17,7 +17,7 @@ const { binaryName } = require('./platform.cjs');
 function releaseTag() {
   if (process.env.VAWS_NPM_RELEASE_TAG) return process.env.VAWS_NPM_RELEASE_TAG;
   if (packageJson.vaws?.releaseTag) return packageJson.vaws.releaseTag;
-  return `v${String(packageJson.version).split('+')[0]}`;
+  return packageJson.version;
 }
 
 function openDownload(url, redirects = 0) {

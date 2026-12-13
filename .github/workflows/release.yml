@@ -22,14 +22,7 @@ jobs:
     name: Resolve release metadata
     runs-on: ubuntu-latest
     outputs:
-      base_version: ${{ steps.meta.outputs.base_version }}
-      native_version: ${{ steps.meta.outputs.native_version }}
-      npm_version: ${{ steps.meta.outputs.npm_version }}
-      release_tag: ${{ steps.meta.outputs.release_tag }}
-      release_title: ${{ steps.meta.outputs.release_title }}
-      prerelease: ${{ steps.meta.outputs.prerelease }}
-      npm_tag: ${{ steps.meta.outputs.npm_tag }}
-
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -40,8 +33,6 @@ jobs:
         id: meta
         shell: bash
         env:
-          RELEASE_EVENT_NAME: ${{ github.event_name }}
-          RELEASE_RUN_NUMBER: ${{ github.run_number }}
           RELEASE_INPUT_VERSION: ${{ github.event.inputs.version || '' }}
         run: |
           scripts/build/release-metadata.sh >> "$GITHUB_OUTPUT"
@@ -119,7 +110,7 @@ jobs:
       - name: Build native binary
         shell: bash
         env:
-          NATIVE_VERSION: ${{ needs.metadata.outputs.native_version }}
+          NATIVE_VERSION: ${{ needs.metadata.outputs.version }}
           NPM_PACKAGE_TARGETS: ${{ matrix.target_os }}/${{ matrix.target_arch }}
         run: scripts/build/build-npm.sh
 
@@ -157,15 +148,12 @@ jobs:
       - name: Build and pack npm distribution
         shell: bash
         env:
-          NATIVE_VERSION: ${{ needs.metadata.outputs.native_version }}
-          NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
-          RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
+          NATIVE_VERSION: ${{ needs.metadata.outputs.version }}
           NPM_PACKAGE_TARGETS: none
         run: |
           npm run test:npm-installer
           npm run test:release-metadata
           npm run build:npm-binaries
-          npm pkg set "version=${NPM_VERSION}" "vaws.releaseTag=${RELEASE_TAG}"
           mkdir -p output/packages
           npm pack --pack-destination output/packages
 
@@ -177,6 +165,7 @@ jobs:
           if-no-files-found: error
 
   release:
+    concurrency: release-${{ needs.metadata.outputs.version }}
     name: Create GitHub Release
     runs-on: ubuntu-latest
     permissions:
@@ -213,39 +202,19 @@ jobs:
       - name: Create GitHub Release and upload packages
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.metadata.outputs.release_tag }}
-          RELEASE_TITLE: ${{ needs.metadata.outputs.release_title }}
-          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
-          NATIVE_VERSION: ${{ needs.metadata.outputs.native_version }}
-          NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
+          RELEASE_TAG: ${{ needs.metadata.outputs.version }}
         shell: bash
         run: |
-          args=(
-            "$RELEASE_TAG"
-            output/release/*.tgz
-            output/release/vaws-darwin-*
-            output/release/vaws-linux-*
-            output/release/vaws-windows-*
-            --target "$GITHUB_SHA"
-            --title "$RELEASE_TITLE"
-            --notes "Automated package build. Native: ${NATIVE_VERSION}; npm: ${NPM_VERSION}."
-            --repo "$GITHUB_REPOSITORY"
-          )
-
-          if [[ "$PRERELEASE" == "true" ]]; then
-            args+=(--prerelease)
-          fi
-
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" \
-              output/release/*.tgz \
-              output/release/vaws-darwin-* \
-              output/release/vaws-linux-* \
-              output/release/vaws-windows-* \
-              --repo "$GITHUB_REPOSITORY" \
-              --clobber
+            # Retry npm publication using the original package and its matching binaries.
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --pattern '*.tgz' --dir original
+            echo "PACKAGE_DIR=original" >> "$GITHUB_ENV"
           else
-            gh release create "${args[@]}"
+            gh release create "$RELEASE_TAG" output/release/* \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "vaws $RELEASE_TAG" --notes "vaws $RELEASE_TAG"
+            echo "PACKAGE_DIR=output/release" >> "$GITHUB_ENV"
           fi
 
       - name: Set up Node.js for npm publish
@@ -258,8 +227,7 @@ jobs:
       - name: Publish npm package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TAG: ${{ needs.metadata.outputs.npm_tag }}
-          NPM_VERSION: ${{ needs.metadata.outputs.npm_version }}
+          NPM_VERSION: ${{ needs.metadata.outputs.version }}
         shell: bash
         run: |
           if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
@@ -270,4 +238,4 @@ jobs:
             echo "@vaws-jp/vaws@${NPM_VERSION} is already published; skipping."
             exit 0
           fi
-          npm publish output/release/*.tgz --access public --tag "$NPM_TAG"
+          npm publish "$PACKAGE_DIR"/*.tgz --access public --tag latest
