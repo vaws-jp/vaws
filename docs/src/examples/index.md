@@ -8,4 +8,5 @@ compact.
 - [Route and Traffic Separation](route-traffic.md)
 - [Automatic Route Junctions](junctions.md)
 - [Anchor Mesh: Event-Driven Commerce](anchor-mesh.md)
+- [Stacked Availability Zones](stacked-availability-zones.md)
 - [Tables](tables.md)

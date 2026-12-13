@@ -17,4 +17,5 @@
   - [Line Variants](examples/line-variants.md)
   - [Junctions](examples/junctions.md)
   - [Anchor Mesh: Event-Driven Commerce](examples/anchor-mesh.md)
+  - [Stacked Availability Zones](examples/stacked-availability-zones.md)
   - [Tables](examples/tables.md)

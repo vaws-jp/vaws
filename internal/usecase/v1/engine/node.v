@@ -43,6 +43,6 @@ fn apply_element_display(node ast.Node, first_op int, mut plan common.Plan) ! {
 
 fn is_container_node(node ast.Node) bool {
 	is_visual_leaf := node.tag in ['rectangle', 'item', 'text', 'ellipse', 'circle', 'database']
-	return node.tag in ['container', 'row', 'col', 'generic-group', 'group']
+	return node.stacked || node.tag in ['container', 'row', 'col', 'generic-group', 'group']
 		|| (node.children.len > 0 && !is_visual_leaf)
 }

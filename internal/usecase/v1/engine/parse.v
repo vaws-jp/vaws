@@ -2,6 +2,7 @@ module engine
 
 import encoding.xml
 import internal.global
+import internal.config
 import internal.entity.model.ast
 
 fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast.ParsedDocument {
@@ -11,6 +12,7 @@ fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast
 		return error('invalid XML: ${err}')
 	}
 	mut root := to_node(parsed.root)
+	normalize_stacks(mut root)!
 	normalize_connection_endpoints(mut root)!
 	validate_document_root(root) or {
 		logger.error('IUVEPPDWL0003', err.msg())
@@ -20,6 +22,24 @@ fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast
 	return ast.ParsedDocument{
 		syntax:   root
 		semantic: analyze_document(root)!
+	}
+}
+
+// A stack decorates one group without adding a layout or connection endpoint.
+fn normalize_stacks(mut node ast.Node) ! {
+	for mut child in node.children {
+		if child.tag == 'stack' {
+			if child.children.len != 1 || child.text != '' || !config.is_group_tag(child.children[0].tag) {
+				return error('<stack> requires exactly one group')
+			}
+			if child.attrs.len != 0 {
+				return error('set attributes on the group inside <stack>')
+			}
+			group := child.children[0]
+			child = group
+			child.stacked = true
+		}
+		normalize_stacks(mut child)!
 	}
 }
 

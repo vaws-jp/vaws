@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vaws version="2">
+  <frame
+    id="stacked-availability-zones"
+    title="Availability zones with stacked frames"
+    width="1200"
+    height="760"
+    padding="40"
+  >
+    <aws-cloud id="cloud" title="AWS Cloud">
+      <region
+        id="tokyo"
+        title="Tokyo Region (ap-northeast-1)"
+        layout="horizontal"
+        gap="24"
+        padding="20"
+      >
+        <stack>
+          <availability-zone id="az-a" title="ap-northeast-1a" padding="16">
+            <private-subnet id="subnet-a" title="Private subnet A" padding="12">
+              <rectangle id="app-a" title="Application node A" />
+            </private-subnet>
+          </availability-zone>
+        </stack>
+        <stack>
+          <availability-zone id="az-c" title="ap-northeast-1c" padding="16">
+            <private-subnet id="subnet-c" title="Private subnet C" padding="12">
+              <rectangle id="app-c" title="Application node C" />
+            </private-subnet>
+          </availability-zone>
+        </stack>
+        <stack>
+          <availability-zone id="az-d" title="ap-northeast-1d" padding="16">
+            <private-subnet id="subnet-d" title="Private subnet D" padding="12">
+              <rectangle id="app-d" title="Application node D" />
+            </private-subnet>
+          </availability-zone>
+        </stack>
+      </region>
+    </aws-cloud>
+  </frame>
+</vaws>

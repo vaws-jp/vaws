@@ -81,6 +81,39 @@ fn test_legacy_frame_is_normalized_to_default_layer() {
 	assert doc.semantic.frames[0].layers[0].children.len == 1
 }
 
+fn test_stack_wrapper_normalizes_to_its_group_and_preserves_group_id() {
+	doc := engine_for_tests().parse_document('<frame id="main"><stack><aws-cloud id="cloud" title="Cloud"><rectangle id="api"/></aws-cloud></stack><rectangle id="db"/><connection src="cloud" dst="db"/></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	assert doc.syntax.children[0].tag == 'aws-cloud'
+	assert doc.syntax.children[0].stacked
+	assert doc.syntax.children[0].attr('id') == 'cloud'
+	match doc.semantic.frames[0].layers[0].children[0] {
+		ast.Container {
+			assert doc.semantic.frames[0].layers[0].children[0].id == 'cloud'
+			assert doc.semantic.frames[0].layers[0].children[0].stacked
+		}
+		else {
+			assert false, 'expected the wrapped group to remain a Container'
+		}
+	}
+}
+
+fn test_stack_wrapper_requires_one_group_and_no_attributes() {
+	engine_for_tests().parse_document('<frame><stack><rectangle id="box"/></stack></frame>') or {
+		assert err.msg().contains('<stack> requires exactly one group')
+		return
+	}
+	assert false, 'expected stack to reject a non-group child'
+
+	engine_for_tests().parse_document('<frame><stack id="stack"><aws-cloud id="cloud"/></stack></frame>') or {
+		assert err.msg().contains('set attributes on the group inside <stack>')
+		return
+	}
+	assert false, 'expected stack wrapper attributes to be rejected'
+}
+
 fn test_connection_endpoint_children_keep_independent_anchors() {
 	doc := engine_for_tests().parse_document('<vaws version="2"><frame id="main"><rectangle id="web"/><rectangle id="api"/><connection><src anchor="right-2">web</src><dst side="left" anchor="4" ref="api"/></connection></frame></vaws>') or {
 		assert false, err.msg()

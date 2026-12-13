@@ -54,11 +54,7 @@ fn port_draw_op(ctx request.LayoutContext, side string, default_anchor f64) !com
 		y:          box.y
 		width:      box.width
 		height:     box.height
-		fill:       safe_color(port.attr('fill'), if ctx.theme == 'dark' {
-			'#344054'
-		} else {
-			'#FFFFFF'
-		})
+		fill:       safe_color(port.attr('fill'), 'none')
 		stroke:     safe_color(port.attr('stroke'), if ctx.theme == 'dark' {
 			'#D0D5DD'
 		} else {

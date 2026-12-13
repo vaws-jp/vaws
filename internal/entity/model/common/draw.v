@@ -4,8 +4,8 @@ pub struct DrawOp {
 pub mut:
 	kind           string
 	id             string
-	layer_id string
-	z_index  int
+	layer_id       string
+	z_index        int
 	visible        bool = true
 	opacity        f64  = 1.0
 	endpoint_alias string
@@ -21,6 +21,7 @@ pub mut:
 	offset_y       f64
 	fill           string
 	stroke         string
+	stack_step     f64
 	style          string
 	arrowhead      bool
 	stroke_width   f64

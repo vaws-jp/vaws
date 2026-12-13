@@ -22,6 +22,28 @@ fn test_layout_rectangle_in_frame() {
 	assert plans[0].ops[0].height == 312
 }
 
+fn test_frame_metadata_band_and_group_header_have_clearance() {
+	doc := engine_for_tests().parse_document('<frame id="main" title="Architecture" width="240" height="180" padding="40"><aws-cloud id="cloud" title="AWS Cloud"><rectangle id="api" title="API"/></aws-cloud></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	metadata_tags := plans[0].ops.filter(it.kind == 'metadata_tag')
+	groups := plans[0].ops.filter(it.kind == 'group')
+	assert metadata_tags.len == 2
+	assert groups.len == 1
+	metadata_bottom := metadata_tags[0].y + metadata_tags[0].height
+	group_header_top := groups[0].y - config.default_item_size / 2
+	assert metadata_tags[0].x == 4
+	assert metadata_tags[0].y == 4
+	assert groups[0].y == 49
+	assert group_header_top >= metadata_bottom + 2
+	assert groups[0].y + groups[0].height <= plans[0].height
+}
+
 fn test_paper_size_sets_landscape_canvas_dimensions_by_default() {
 	doc := engine_for_tests().parse_document('<frame paper-size="A4"/>') or {
 		assert false, err.msg()
@@ -96,6 +118,50 @@ fn test_reject_unknown_frame_orientation() {
 		return
 	}
 	assert false, 'expected unsupported orientation to fail'
+}
+
+fn test_stack_wrapper_insets_content_and_preserves_explicit_fill() {
+	doc := engine_for_tests().parse_document('<frame width="200" height="160" padding="0"><stack><aws-cloud id="stacked" title="Stacked"><rectangle id="inside"/></aws-cloud></stack></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	group := plans[0].ops.filter(it.kind == 'group')[0]
+	assert group.stack_step == 12
+	assert group.width == 176
+	assert group.height == 136
+	assert group.fill == plans[0].background
+
+	colored_doc := engine_for_tests().parse_document('<frame width="200" height="160" padding="0"><stack><aws-cloud id="stacked" title="Stacked" fill="#123456"><rectangle id="inside"/></aws-cloud></stack></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	colored_plans := engine_for_tests().build_plans(colored_doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	colored_group := colored_plans[0].ops.filter(it.kind == 'group')[0]
+	assert colored_group.fill == '#123456'
+}
+
+fn test_unstacked_box_fills_default_to_transparent_and_explicit_fill_is_kept() {
+	doc := engine_for_tests().parse_document('<frame width="240" height="180" padding="0"><rectangle id="transparent"/><rectangle id="colored" fill="#123456"/><aws-cloud id="cloud"><rectangle id="inside"/></aws-cloud></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	transparent := plans[0].ops.filter(it.id == 'transparent')[0]
+	colored := plans[0].ops.filter(it.id == 'colored')[0]
+	group := plans[0].ops.filter(it.kind == 'group')[0]
+	assert transparent.fill == 'none'
+	assert colored.fill == '#123456'
+	assert group.fill == 'none'
 }
 
 fn test_vertical_group_spacing_keeps_the_next_tag_outside_previous_group() {

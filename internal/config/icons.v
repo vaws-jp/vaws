@@ -38,6 +38,14 @@ fn load_service_icons(data string, logger global.LoggerInterface) map[string]com
 	return service_icons
 }
 
+pub fn is_group_tag(tag string) bool {
+	if tag in ['group', 'generic-group'] { return true }
+	for line in group_style_data.to_string().split_into_lines() {
+		if line.starts_with(tag + '\t') { return true }
+	}
+	return false
+}
+
 fn load_group_styles(logger global.LoggerInterface) map[string]common.GroupStyle {
 	mut group_styles := map[string]common.GroupStyle{}
 	for line_number, line in group_style_data.to_string().split_into_lines() {

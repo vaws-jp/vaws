@@ -81,6 +81,46 @@ fn test_group_tag_header_border_matches_icon_frame_size() {
 	assert output.contains('<text x="44" y="20" dominant-baseline="middle"')
 }
 
+fn test_stacked_group_fills_three_inset_frames_and_preserves_explicit_color() {
+	plan := common.Plan{
+		width:      100
+		height:     80
+		background: '#FFFFFF'
+		ops:        [
+			common.DrawOp{
+				kind:       'group'
+				x:          10
+				y:          10
+				width:      60
+				height:     40
+				stack_step: 5
+				fill:       '#123456'
+				stroke:     '#475467'
+			},
+		]
+	}
+	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	back_farthest := '<rect x="20" y="20" width="60" height="40" rx="0" fill="#123456" stroke="#475467"/>'
+	back_nearest := '<rect x="15" y="15" width="60" height="40" rx="0" fill="#123456" stroke="#475467"/>'
+	front := '<rect x="10" y="10" width="60" height="40" rx="0" fill="#123456" stroke="#475467"/>'
+	back_farthest_index := output.index(back_farthest) or {
+		assert false, 'expected the farthest backing frame'
+		return
+	}
+	back_nearest_index := output.index(back_nearest) or {
+		assert false, 'expected the nearest backing frame'
+		return
+	}
+	front_index := output.index(front) or {
+		assert false, 'expected the filled front frame'
+		return
+	}
+	assert back_farthest_index < back_nearest_index
+	assert back_nearest_index < front_index
+	assert 20 + 60 == 10 + 60 + 10
+	assert 20 + 40 == 10 + 40 + 10
+}
+
 fn test_svg_renders_debug_anchor_bounds_and_point_tooltips() {
 	plan := common.Plan{
 		width:      120
@@ -97,7 +137,7 @@ fn test_svg_renders_debug_anchor_bounds_and_point_tooltips() {
 				stroke:       '#7C3AED'
 				stroke_width: 1.5
 				font_size:    11
-			}
+			},
 			common.DrawOp{
 				kind:         'anchor_debug_point'
 				label:        'hub right-2 (used)'

@@ -8,6 +8,7 @@
 | page `<frame>` | `orientation` | `portrait` or `landscape`; defaults to landscape when page attributes are set |
 | page `<frame>` | `width`, `height` | Canvas size in layout pixels; each explicit dimension overrides the paper-derived value |
 | page `<frame>` | `debug="true"` | Shows connection-point markers and invisible anchor bounds for inspecting endpoint allocation |
+| page `<stack>` | (none) | Wraps exactly one group to add three offset, filled frames; configure the inner group |
 | page `<frame>` | `margin`, `margin-*` | Inset diagram content without shrinking the paper frame |
 | identified child `<frame>` | `title`, `version` | Enable the page metadata band and supply visible built-in values; child `version` is a content revision, not the DSL version |
 | frame `<metadata>` | `position` | `top` (default) or `bottom` |

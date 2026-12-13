@@ -19,7 +19,7 @@ fn shape_draw_op(node ast.Node, context request.LayoutContext) !common.DrawOp {
 		y:          context.bounds.y
 		width:      context.bounds.width
 		height:     context.bounds.height
-		fill:       shape_fill(node, context.theme)
+		fill:       safe_color(node.attr('fill'), 'none')
 		stroke:     shape_stroke(node, context.theme)
 		text_color: shape_text_color(node, context.theme)
 		font_size:  dimension(node.attr('font-size'), config.default_shape_font_size,
@@ -42,10 +42,6 @@ fn shape_label(node ast.Node) string {
 	} else {
 		node.text
 	}
-}
-
-fn shape_fill(node ast.Node, theme string) string {
-	return safe_color(node.attr('fill'), if theme == 'dark' { '#1D2939' } else { '#FFFFFF' })
 }
 
 fn shape_stroke(node ast.Node, theme string) string {

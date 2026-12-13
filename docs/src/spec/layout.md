@@ -41,6 +41,29 @@ case-insensitive.
 </frame>
 ```
 
+## Stacked groups
+
+Wrap exactly one AWS group, `<group>`, or `<generic-group>` in `<stack>` to
+draw a three-frame stack without adding another layout container or connection
+endpoint. Put the group's attributes, including its `id`, on the group inside
+the wrapper; connections continue to reference that group ID.
+
+```xml
+<frame id="architecture">
+  <stack>
+    <aws-cloud id="cloud" title="AWS Cloud">
+      <rectangle id="api" title="API" />
+    </aws-cloud>
+  </stack>
+</frame>
+```
+
+All three group frames are filled and offset down and right within the group's
+allocated layout area. The stack uses the page background color by default; an
+explicit group `fill` color is applied to all three frames. Ordinary boxes,
+ports, and unstacked group frames are unfilled by default, while explicit
+`fill` values remain in effect.
+
 Document-root and page-frame versions have different roles. Use
 `<vaws version="1">` or `<vaws version="2">` to select the language version.
 A non-empty `version` on an identified `<frame>` is page content such as

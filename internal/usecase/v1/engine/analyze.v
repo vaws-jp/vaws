@@ -113,7 +113,7 @@ fn analyze_layer(node ast.Node, frame_node ast.Node, is_default bool) !ast.Layer
 		analyze_layout(node)!
 	}
 	mut layer := ast.Layer{
-		Identity:        common.Identity{
+		Identity: common.Identity{
 			id:    id
 			title: node.attr('title')
 		}
@@ -200,7 +200,8 @@ fn analyze_element(node ast.Node) !ast.Element {
 			return ast.Element(shape)
 		}
 		else {
-			if node.children.len > 0 || node.tag in ['container', 'row', 'col', 'group', 'generic-group'] {
+			if node.stacked || node.children.len > 0 || node.tag in ['container', 'row', 'col',
+				'group', 'generic-group'] {
 				return ast.Element(analyze_container(node, base)!)
 			}
 			return ast.Element(ast.Shape{
@@ -225,6 +226,7 @@ fn analyze_container(node ast.Node, base ast.ElementBase) !ast.Container {
 		else { node.attr('layout') }
 	}
 	mut container := ast.Container{
+		stacked:     node.stacked
 		ElementBase: base
 		Layout:      analyze_layout_value(node, layout_value)!
 	}
@@ -398,7 +400,7 @@ fn analyze_anchor_object(node ast.Node) !ast.AnchorObject {
 		return error('<anchor> points-per-side must be a positive integer')
 	}
 	return ast.AnchorObject{
-		Identity: common.Identity{
+		Identity:        common.Identity{
 			id: node.attr('id')
 		}
 		bounds:          common.Bounds{

@@ -16,6 +16,8 @@ A declarative Diagram-as-Code engine written in V, with AWS architecture support
 - Generate SVG diffs for additions, removals, and changes by ID with `diff`.
 - Convert fenced XML diagrams in Markdown to SVG and embed them with `render markdown`.
 - Process V1/V2 XML profiles with a shared layout and rendering engine.
+- Inspect anchor allocation with `debug="true"` on a frame or `vaws render --debug`;
+  use `--no-debug` to override a frame's debug attribute.
 
 ## npm installation
 

@@ -2,6 +2,7 @@ module ast
 
 pub struct Node {
 pub mut:
+	stacked  bool
 	tag      string
 	attrs    map[string]string
 	children []Node

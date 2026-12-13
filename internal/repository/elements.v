@@ -50,7 +50,13 @@ fn write_metadata_tag(mut out strings.Builder, op common.DrawOp) {
 fn write_group(mut out strings.Builder, op common.DrawOp) {
 	tag_height := config.default_item_size
 	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
-	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}"${dash}/>\n')
+	if op.stack_step > 0 {
+		write_group_frame(mut out, op, op.x + op.stack_step * 2, op.y + op.stack_step * 2,
+			op.fill, dash)
+		write_group_frame(mut out, op, op.x + op.stack_step, op.y + op.stack_step, op.fill,
+			dash)
+	}
+	write_group_frame(mut out, op, op.x, op.y, op.fill, dash)
 	if op.label != '' {
 		icon_space := if op.icon_data != '' {
 			config.default_group_icon_label_space
@@ -78,6 +84,10 @@ fn write_group(mut out strings.Builder, op common.DrawOp) {
 		label_y := op.y
 		out.write_string('<text x="${number(label_x)}" y="${number(label_y)}" dominant-baseline="middle" fill="${op.stroke}" font-family="Helvetica" font-size="${number(label_font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
 	}
+}
+
+fn write_group_frame(mut out strings.Builder, op common.DrawOp, x f64, y f64, fill string, dash string) {
+	out.write_string('<rect x="${number(x)}" y="${number(y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${fill}" stroke="${op.stroke}"${dash}/>\n')
 }
 
 fn write_port(mut out strings.Builder, op common.DrawOp) {

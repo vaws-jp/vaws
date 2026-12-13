@@ -7,6 +7,10 @@ import internal.entity.request
 import internal.entity.model.ast
 import internal.entity.model.common
 
+const frame_metadata_tag_inset = 4.0
+const frame_metadata_tag_height = 18.0
+const frame_metadata_clearance = 2.0
+
 fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common.Plan {
 	cfg := rcvr.config
 	logger := cfg.logger()
@@ -124,12 +128,13 @@ fn build_frame_plan(input request.LayoutContext) !common.Plan {
 	padding := dimension(frame.attr('padding'), config.default_frame_padding, 'frame padding')!
 	gap := dimension(frame.attr('gap'), config.default_layout_gap, 'frame gap')!
 	item_size := dimension(frame.attr('item-size'), input.item_size, 'item size')!
-	content_top := frame_content_top(frame, padding, mut plan)
+	content_top := frame_content_top(frame, padding, input.catalog, mut plan)!
+	body_center_shift := frame_body_center_shift(frame, padding)
 	base_context := request.LayoutContext{
 		node:      frame
 		bounds:    common.Bounds{
 			x:      padding
-			y:      content_top
+			y:      content_top + body_center_shift
 			width:  plan.width - padding * 2
 			height: plan.height - padding - content_top
 		}
@@ -223,12 +228,17 @@ fn init_frame_plan(frame ast.Node, theme string) !common.Plan {
 	}
 }
 
-fn frame_content_top(frame ast.Node, padding f64, mut plan common.Plan) f64 {
+fn frame_content_top(
+	frame ast.Node,
+	padding f64,
+	catalog common.AssetCatalog,
+	mut plan common.Plan
+) !f64 {
 	has_metadata := frame.attr('title') != '' || frame.attr('version') != ''
 	if !has_metadata {
 		return padding
 	}
-	mut tag_x := 12.0
+	mut tag_x := frame_metadata_tag_inset
 	for value in [frame.attr('id'), frame.attr('title'), frame.attr('version')] {
 		if value == '' {
 			continue
@@ -238,10 +248,10 @@ fn frame_content_top(frame ast.Node, padding f64, mut plan common.Plan) f64 {
 			kind:       'metadata_tag'
 			label:      value
 			x:          tag_x
-			y:          12
+			y:          frame_metadata_tag_inset
 			width:      tag_width
-			height:     18
-			fill:       '#FFFFFF'
+			height:     frame_metadata_tag_height
+			fill:       'none'
 			stroke:     '#CBD5E1'
 			text_color: '#64748B'
 			font_size:  12
@@ -249,5 +259,16 @@ fn frame_content_top(frame ast.Node, padding f64, mut plan common.Plan) f64 {
 		}
 		tag_x += tag_width + 4
 	}
-	return math.max(padding, 30)
+	header_overhang := children_top_overhang(frame, catalog)!
+	return math.max(padding,
+		frame_metadata_tag_inset + frame_metadata_tag_height + header_overhang +
+			frame_metadata_clearance)
+}
+
+fn frame_body_center_shift(frame ast.Node, padding f64) f64 {
+	if frame.attr('title') == '' && frame.attr('version') == '' {
+		return 0
+	}
+	// Center the body in the space below the metadata band without shrinking it.
+	return math.min(frame_metadata_tag_height / 2, padding)
 }

@@ -16,7 +16,17 @@ fn layout_container_node(node ast.Node, context request.LayoutContext, mut plan 
 	container_context.gap = gap
 	container_context.layout = layout
 	if node.tag !in ['container', 'row', 'col'] {
-		append_group_op(node, container_context, mut plan)!
+		mut step := 0.0
+		if node.stacked {
+			b := context.bounds
+			step = math.min(12.0, math.min(b.width, b.height) / 8)
+			container_context.bounds = common.Bounds{
+				...b
+				width:  b.width - 2 * step
+				height: b.height - 2 * step
+			}
+		}
+		append_group_op(node, container_context, step, mut plan)!
 	}
 	layout_container_children(container_context, mut plan)!
 }
@@ -91,7 +101,7 @@ fn container_layout(node ast.Node) string {
 	return node.attr('layout')
 }
 
-fn append_group_op(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
+fn append_group_op(node ast.Node, context request.LayoutContext, step f64, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	group_style := context.catalog.group_styles[node.tag] or {
 		logger.debug('IUVECAGO0001', node.tag)
@@ -105,18 +115,23 @@ fn append_group_op(node ast.Node, context request.LayoutContext, mut plan common
 		group_icon_data = icon.data_uri
 	}
 	plan.ops << common.DrawOp{
-		kind:      'group'
-		id:        node.attr('id')
-		label:     node.attr('title')
-		x:         context.bounds.x
-		y:         context.bounds.y
-		width:     context.bounds.width
-		height:    context.bounds.height
-		fill:      safe_color(node.attr('fill'), 'none')
-		stroke:    safe_color(node.attr('stroke'), group_style.stroke)
-		style:     group_style.line_style
-		icon_data: group_icon_data
-		font_size: dimension(node.attr('font-size'), config.default_group_font_size, 'group font size')!
-		radius:    0
+		kind:       'group'
+		id:         node.attr('id')
+		label:      node.attr('title')
+		x:          context.bounds.x
+		y:          context.bounds.y
+		width:      context.bounds.width
+		height:     context.bounds.height
+		stack_step: step
+		fill:       safe_color(node.attr('fill'), if node.stacked {
+			plan.background
+		} else {
+			'none'
+		})
+		stroke:     safe_color(node.attr('stroke'), group_style.stroke)
+		style:      group_style.line_style
+		icon_data:  group_icon_data
+		font_size:  dimension(node.attr('font-size'), config.default_group_font_size, 'group font size')!
+		radius:     0
 	}
 }
