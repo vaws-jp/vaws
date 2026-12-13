@@ -31,9 +31,11 @@ pub fn (rcvr RENDER_USECASE) render_svgs_from(input request.RenderInput) ![]resp
 	logger.debug('IURRSF0001', 'theme=${input.theme} combined=${input.combine_frames}')
 	document := rcvr.engine.parse_document(input.source)!
 	plans := rcvr.engine.build_plans_from(request.RenderInput{
-		document: document
-		theme:    input.theme
-		base_dir: input.base_dir
+		document:       document
+		theme:          input.theme
+		base_dir:       input.base_dir
+		debug:          input.debug
+		debug_override: input.debug_override
 	})!
 	if input.combine_frames {
 		logger.debug('IURRSF0002', 'combining ${plans.len} frame(s)')

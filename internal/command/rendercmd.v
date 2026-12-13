@@ -40,6 +40,16 @@ fn render_flags() []cli.Flag {
 			name:        'combine-frames'
 			description: 'Combine frames into one SVG.'
 		},
+		cli.Flag{
+			flag:        .bool
+			name:        'debug'
+			description: 'Show connection point debug overlays.'
+		},
+		cli.Flag{
+			flag:        .bool
+			name:        'no-debug'
+			description: 'Hide connection point debug overlays.'
+		},
 	]
 }
 

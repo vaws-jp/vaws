@@ -11,4 +11,6 @@ pub:
 	base_dir       string
 	theme          string
 	combine_frames bool
+	debug          bool
+	debug_override bool
 }

@@ -112,7 +112,9 @@ connection lines.
 
 Set `debug="true"` on a `<frame>` to inspect endpoint allocation. The debug
 overlay outlines invisible anchors, marks all available connection points, and
-fills points currently used by connections. It is disabled by default.
+fills points currently used by connections. It is disabled by default. The CLI
+`--debug` / `--no-debug` options override the frame attribute, and the VS Code
+operation panel has an equivalent toggle.
 
 For a page link, endpoint binding and page-terminal side selection may
 deliberately use different sides:

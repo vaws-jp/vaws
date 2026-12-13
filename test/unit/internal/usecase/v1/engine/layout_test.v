@@ -450,6 +450,37 @@ fn test_frame_debug_mode_marks_used_and_available_anchor_points() {
 	assert debug_points.any(it.label == 'hub left-1' && it.style == 'free')
 }
 
+fn test_render_debug_override_can_force_debug_on_and_off() {
+	on_doc := engine_for_tests().parse_document('<vaws version="2"><frame width="240" height="160" padding="0" debug="false"><anchor id="hub" x="30" y="40" width="60" height="40"/><rectangle id="target"/><connection src="hub" dst="target"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	on_plans := engine_for_tests().build_plans_from(request.RenderInput{
+		document:       on_doc
+		theme:          'light'
+		debug:          true
+		debug_override: true
+	}) or {
+		assert false, err.msg()
+		return
+	}
+	assert on_plans[0].ops.any(it.kind == 'anchor_debug_box')
+
+	off_doc := engine_for_tests().parse_document('<vaws version="2"><frame width="240" height="160" padding="0" debug="true"><anchor id="hub" x="30" y="40" width="60" height="40"/><rectangle id="target"/><connection src="hub" dst="target"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	off_plans := engine_for_tests().build_plans_from(request.RenderInput{
+		document:       off_doc
+		theme:          'light'
+		debug_override: true
+	}) or {
+		assert false, err.msg()
+		return
+	}
+	assert !off_plans[0].ops.any(it.kind == 'anchor_debug_box')
+}
+
 fn test_v2_inherits_root_item_size_and_frame_padding() {
 	doc := engine_for_tests().parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
 		assert false, err.msg()

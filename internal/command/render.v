@@ -13,7 +13,7 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	logger := cfg.logger()
 	logger.info('ICRER0001', cmd.args.join(' '))
 	mut parser := init_flag_parser(cmd.args, 'vaws render', 'Render an XML diagram to SVG.',
-		'<input.xml> [--format svg] [-o output.svg] [--theme light|dark] [--combine-frames]')
+		'<input.xml> [--format svg] [-o output.svg] [--theme light|dark] [--combine-frames] [--debug|--no-debug]')
 	parser.limit_free_args_to_exactly(1)!
 	format := parser.string('format', 0, config.default_output_format, 'Output format.',
 		flag.FlagConfig{})
@@ -22,6 +22,13 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	theme := parser.string('theme', 0, config.default_theme_name, 'Color theme.', flag.FlagConfig{})
 	combine_frames := parser.bool('combine-frames', 0, false, 'Combine frames into one SVG.',
 		flag.FlagConfig{})
+	debug := parser.bool('debug', 0, false, 'Show connection point debug overlays.',
+		flag.FlagConfig{})
+	no_debug := parser.bool('no-debug', 0, false, 'Hide connection point debug overlays.',
+		flag.FlagConfig{})
+	if debug && no_debug {
+		return error('choose either --debug or --no-debug')
+	}
 	args := parser.finalize() or {
 		return error('usage: vaws render <input.xml> [options]; ${err.msg()}')
 	}
@@ -34,6 +41,8 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 		output_path:    output
 		combine_frames: combine_frames
 		theme:          theme.to_lower_ascii()
+		debug:          debug
+		debug_override: debug || no_debug
 	})!
 	for path in paths {
 		if path != '-' {

@@ -26,6 +26,15 @@ fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common
 		logger.warn('IUVELBPFC0003', 'document contains no frame')
 		return error('document does not contain a <frame>')
 	}
+	if input.debug_override {
+		for index in 0 .. frames.len {
+			mut frame := frames[index]
+			mut attrs := frame.attrs.clone()
+			attrs['debug'] = if input.debug { 'true' } else { 'false' }
+			frame.attrs = attrs
+			frames[index] = frame
+		}
+	}
 	logger.debug('IUVELBPFC0004', '${frames.len}')
 	catalog := config.asset_catalog_with_config(cfg)
 	root_item_size := dimension(normalized.syntax.attr('item-size'), config.default_item_size,

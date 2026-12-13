@@ -38,6 +38,8 @@ pub fn (rcvr RENDER_CONTROLLER) render_file(input request.RenderInput) ![]string
 		combine_frames: input.combine_frames
 		theme:          input.theme
 		base_dir:       os.dir(os.abs_path(input.input_path))
+		debug:          input.debug
+		debug_override: input.debug_override
 	})!
 	mut written_paths := []string{}
 	if input.output_path == '-' {

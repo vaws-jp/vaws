@@ -34,6 +34,9 @@ Important rules:
 - Layout coordinates use pixels.
 - An identified child frame is one SVG artifact by default.
   `--combine-frames` combines frames into one canvas.
+- Set `debug="true"` on a `<frame>` to show anchor bounds and allocated/free
+  connection points. `vaws render --debug` forces the overlay on and
+  `--no-debug` forces it off; the VS Code preview has the same toggle.
 - Frame metadata is page-owned decoration inset from the selected logical frame
   edge and both row ends by its resolved `row-gap` (4 pixels by default). The
   same value separates wrapped rows. Its full-width reservation strip still
