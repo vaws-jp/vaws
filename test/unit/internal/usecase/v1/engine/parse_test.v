@@ -136,6 +136,21 @@ fn test_parallel_connection_attribute_is_typed_and_validated() {
 	assert false, 'expected invalid parallel value to fail'
 }
 
+fn test_anchor_object_is_typed_without_becoming_a_visual_element() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame id="main"><anchor id="hub" x="30" y="40" width="60" height="50" points-per-side="8"/><connection src="hub" dst="hub" kind="route"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	anchors := doc.semantic.frames[0].layers[0].anchors
+	assert anchors.len == 1
+	assert anchors[0].id == 'hub'
+	assert anchors[0].bounds.x == 30
+	assert anchors[0].bounds.y == 40
+	assert anchors[0].bounds.width == 60
+	assert anchors[0].bounds.height == 50
+	assert anchors[0].points_per_side == 8
+}
+
 fn test_raw_node_segments_preserve_interleaved_text_and_cdata_order() {
 	doc := engine_for_tests().parse_document('<frame><table>alpha<![CDATA[beta]]><row><cell>gamma</cell></row>delta</table></frame>') or {
 		assert false, err.msg()

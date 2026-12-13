@@ -26,6 +26,10 @@ normally by the resolved metadata `row-gap`, or by 4 layout pixels when the
 frame has no metadata. A zero `row-gap` retains the outer edge. The page-link
 label's 4-pixel inward and tangent gaps are measured from that final terminal.
 
+An invisible `<anchor>` object can provide a positioned endpoint with a custom
+number of points per side. It is not drawn and does not obstruct routes; see
+the [connection specification](../../spec/connections.md#invisible-anchor-objects).
+
 A `<connections>` group inherits only non-empty `arrowhead-size`, `kind`,
 `color`, `stroke-width`, `width`, `stroke-style`, `start-arrowhead`,
 `end-arrowhead`, `arrowhead`, `scale`, `coordinate-scale`, and `grid` values.

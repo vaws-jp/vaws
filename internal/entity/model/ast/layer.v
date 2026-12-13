@@ -9,4 +9,5 @@ pub struct Layer {
 pub mut:
 	children    []Element
 	connections []Connection
+	anchors     []AnchorObject
 }

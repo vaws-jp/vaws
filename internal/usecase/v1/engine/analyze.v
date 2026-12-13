@@ -113,12 +113,15 @@ fn analyze_layer(node ast.Node, frame_node ast.Node, is_default bool) !ast.Layer
 		analyze_layout(node)!
 	}
 	mut layer := ast.Layer{
-		Identity: common.Identity{
+		Identity:        common.Identity{
 			id:    id
 			title: node.attr('title')
 		}
 		Display:  analyze_display(node)!
 		Layout:   layer_layout
+	}
+	for child in node.children {
+		collect_typed_anchor_objects(child, mut layer.anchors)!
 	}
 	for child in node.children {
 		if child.tag !in ['data', 'metadata'] {
@@ -362,8 +365,55 @@ fn cell_text_base(node ast.Node) !ast.ElementBase {
 	return base
 }
 
+fn collect_typed_anchor_objects(node ast.Node, mut anchors []ast.AnchorObject) ! {
+	if node.tag == 'anchor' {
+		anchors << analyze_anchor_object(node)!
+		return
+	}
+	for child in node.children {
+		collect_typed_anchor_objects(child, mut anchors)!
+	}
+}
+
+fn analyze_anchor_object(node ast.Node) !ast.AnchorObject {
+	if node.attr('id') == '' {
+		return error('<anchor> requires a non-empty id')
+	}
+	if node.children.len > 0 {
+		return error('<anchor> cannot contain child elements')
+	}
+	if node.attr('x') == '' || node.attr('y') == '' {
+		return error('<anchor> requires x and y coordinates')
+	}
+	x := signed_dimension(node.attr('x'), 'anchor x')!
+	y := signed_dimension(node.attr('y'), 'anchor y')!
+	width := dimension(node.attr('width'), 0, 'anchor width')!
+	height := dimension(node.attr('height'), 0, 'anchor height')!
+	if width <= 0 || height <= 0 {
+		return error('<anchor> width and height must be greater than zero')
+	}
+	points_per_side := dimension_int(node.attr('points-per-side'), 5,
+		'anchor points-per-side')!
+	if points_per_side <= 0 {
+		return error('<anchor> points-per-side must be a positive integer')
+	}
+	return ast.AnchorObject{
+		Identity: common.Identity{
+			id: node.attr('id')
+		}
+		bounds:          common.Bounds{
+			x:      x
+			y:      y
+			width:  width
+			height: height
+		}
+		points_per_side: points_per_side
+	}
+}
+
 fn is_nonvisual_typed_node(node ast.Node) bool {
-	return node.tag in ['data', 'metadata', 'connections', 'connection', 'line', 'spacer', 'blank']
+	return node.tag in ['data', 'metadata', 'connections', 'connection', 'line', 'anchor', 'spacer',
+		'blank']
 }
 
 fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! {
@@ -602,9 +652,16 @@ fn analyze_anchor_ratio(value string) !f64 {
 	if value.contains('-') {
 		parts := value.split('-')
 		if parts.len != 2 || parts[0] !in ['left', 'right', 'top', 'bottom'] {
-			return error('connection anchor must use side-1 through side-5')
+			return error('connection anchor must use side-position')
 		}
 		position = parts[1]
+	}
+	numeric_position := strconv.atof64(position, strconv.AtoF64Param{}) or { -1.0 }
+	if numeric_position >= 1 && numeric_position == math.floor(numeric_position) {
+		if numeric_position > 5 {
+			return 0.5
+		}
+		return anchor_position('${int(numeric_position)}')
 	}
 	ratio := anchor_position(position)!
 	if ratio < 0 || ratio > 1 {
@@ -667,6 +724,9 @@ fn validate_typed_frame(frame ast.Frame) ! {
 		}
 		layer_ids[layer.id] = true
 		validate_element_ids(layer.children, layer.id, mut element_ids)!
+		for anchor in layer.anchors {
+			validate_typed_id(anchor.id, layer.id, mut element_ids)!
+		}
 	}
 }
 

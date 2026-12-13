@@ -5,9 +5,15 @@ import math
 import strconv
 import internal.entity.model.common
 
-fn connection_point(box common.Bounds, side string, anchor string, other common.Point) !common.Point {
+fn connection_point(
+	box common.Bounds,
+	side string,
+	anchor string,
+	other common.Point,
+	points_per_side int
+) !common.Point {
 	resolved_side := resolve_connection_side(box, side, anchor, other)!
-	pos := connection_anchor_position(anchor)!
+	pos := connection_anchor_position_for_count(anchor, points_per_side)!
 	return point_on_bounds(box, resolved_side, pos)
 }
 
@@ -18,7 +24,7 @@ fn resolve_connection_side(box common.Bounds, side string, anchor string, other 
 		if anchor.contains('-') {
 			parts := anchor.split('-')
 			if parts.len != 2 || parts[0] !in ['left', 'right', 'top', 'bottom'] {
-				return error('connection anchor must use side-1 through side-5')
+				return error('connection anchor must use side-position')
 			}
 			if resolved != '' && resolved != 'auto' && resolved != parts[0] {
 				return error('connection side conflicts with anchor `${anchor}`')
@@ -41,15 +47,37 @@ fn resolve_connection_side(box common.Bounds, side string, anchor string, other 
 	return resolved
 }
 
-fn connection_anchor_position(anchor_text string) !f64 {
+fn connection_anchor_position_for_count(anchor_text string, points_per_side int) !f64 {
 	if anchor_text == '' {
 		return 0.5
 	}
+	mut position := anchor_text
 	if anchor_text.contains('-') {
 		parts := anchor_text.split('-')
-		return anchor_position(parts[1])
+		if parts.len != 2 || parts[0] !in ['left', 'right', 'top', 'bottom'] {
+			return error('connection anchor must use side-position')
+		}
+		position = parts[1]
 	}
-	return anchor_position(anchor_text)
+	if position in ['start', 'near', 'center', 'far', 'end'] {
+		return anchor_position(position)
+	}
+	parsed := strconv.atof64(position, strconv.AtoF64Param{}) or {
+		return error('connection anchor must be a slot or a number between 0 and 1')
+	}
+	if !math.is_finite(parsed) {
+		return error('connection anchor must be finite')
+	}
+	if parsed >= 1 && parsed <= points_per_side && parsed == math.floor(parsed) {
+		if points_per_side == 5 {
+			return anchor_position('${int(parsed)}')
+		}
+		return parsed / f64(points_per_side + 1)
+	}
+	if parsed < 0 || parsed > 1 {
+		return error('connection anchor must be a slot or a number between 0 and 1')
+	}
+	return parsed
 }
 
 fn point_on_bounds(box common.Bounds, side string, anchor f64) !common.Point {

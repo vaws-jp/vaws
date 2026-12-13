@@ -402,6 +402,36 @@ fn test_explicit_anchor_points_cannot_be_reused() {
 	assert false, 'expected duplicate anchor point to fail'
 }
 
+fn test_anchor_objects_are_invisible_and_connect_to_each_other() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="320" height="180" padding="0"><anchor id="source" x="30" y="40" width="40" height="40" points-per-side="6"/><anchor id="target" x="220" y="40" width="40" height="40" points-per-side="6"/><connection src="source" dst="target" kind="route" src-anchor="right-6" dst-anchor="left-6"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].ops.len == 1
+	connection := plans[0].ops[0]
+	assert connection.kind == 'line'
+	assert connection.x == 70
+	assert connection.x2 == 220
+	assert connection.y == 40 + 40 * 6.0 / 7.0
+	assert connection.y2 == 40 + 40 * 6.0 / 7.0
+}
+
+fn test_anchor_object_parallel_capacity_uses_its_per_side_count() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="320" height="180" padding="0"><anchor id="hub" x="30" y="40" width="40" height="40" points-per-side="2"/><rectangle id="target"/><connection src="hub" dst="target" parallel="9"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(doc, 'light') or {
+		assert err.msg().contains('only 8 are available')
+		return
+	}
+	assert false, 'expected anchor object capacity to be enforced'
+}
+
 fn test_v2_inherits_root_item_size_and_frame_padding() {
 	doc := engine_for_tests().parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
 		assert false, err.msg()

@@ -29,8 +29,8 @@ fn layout_children(children []ast.Node, ctx request.LayoutContext, mut plan comm
 fn visible_layout_children(children []ast.Node) []ast.Node {
 	mut visible := []ast.Node{}
 	for child in children {
-		if child.tag in ['data', 'metadata', 'connections', 'connection', 'line', 'port', 'frame',
-			'frames', 'vaws'] {
+		if child.tag in ['data', 'metadata', 'connections', 'connection', 'line', 'anchor', 'port',
+			'frame', 'frames', 'vaws'] {
 			continue
 		}
 		visible << child

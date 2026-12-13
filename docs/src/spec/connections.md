@@ -91,6 +91,25 @@ You can also split the side and position:
 Anchor aliases map one-to-one: `start=1`, `near=2`, `center=3`, `far=4`, and
 `end=5`.
 
+## Invisible Anchor Objects
+
+Use `<anchor>` to add a transparent, absolutely positioned connection target.
+Its `x` and `y` are frame coordinates; `width` and `height` define its bounds.
+`points-per-side` sets the number of discrete connection points on each edge
+and defaults to `5`. The points are evenly spaced along each edge.
+
+```xml
+<anchor id="ingress" x="40" y="100" width="120" height="64" points-per-side="8" />
+<anchor id="egress" x="520" y="100" width="120" height="64" points-per-side="8" />
+<connection src="ingress" dst="egress" kind="route"
+            src-anchor="right-8" dst-anchor="left-1" />
+```
+
+Anchor objects do not take part in layout, obstruct routes, or produce a visible
+box. Connections may terminate on another anchor object to create routing
+junctions. The VS Code preview also omits the objects and displays only their
+connection lines.
+
 For a page link, endpoint binding and page-terminal side selection may
 deliberately use different sides:
 
@@ -147,11 +166,11 @@ Traffic lines that share endpoints with a route are drawn beside the route lane
 when possible.
 
 Set `parallel="N"` to draw N routes for one `<connection>`. Each route uses a
-different anchor point at both endpoints. A shape has 20 available points
-(five on each side); selecting a side with `src-side`/`dst-side` or a complete
-anchor limits that endpoint to the five points on that side. A port has one
-connection point. vaws counts points already used by other connections and
-rejects a count that cannot be allocated.
+different anchor point at both endpoints. Shapes have 20 points (five per
+side); an `<anchor>` has `4 * points-per-side`. Selecting a side with
+`src-side`/`dst-side` or a complete anchor limits that endpoint to the points
+on that side. A port has one point. vaws counts points already used by other
+connections and rejects a count that cannot be allocated.
 
 Connections with the same resolved `src` and `dst` are spaced 4 layout pixels
 apart around the original route, in document order. Separate connection

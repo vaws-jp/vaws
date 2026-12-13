@@ -8,13 +8,15 @@ import internal.entity.model.common
 fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	mut context := request.ConnectionContext{
-		theme:        plan.theme
-		centers:      map[string]common.Point{}
-		bounds:       map[string]common.Bounds{}
-		ports:        map[string]bool{}
-		endpoint_ids: map[string]string{}
+		theme:         plan.theme
+		centers:       map[string]common.Point{}
+		bounds:        map[string]common.Bounds{}
+		ports:         map[string]bool{}
+		endpoint_ids:  map[string]string{}
+		anchor_counts: map[string]int{}
 	}
 	index_plan_endpoints(plan, mut context)
+	index_anchor_objects(frame, mut context)!
 	mut connections := []ast.Node{}
 	collect_layered_connections(frame, 'default', mut connections)
 	context.connections = connections
@@ -79,10 +81,12 @@ fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext)
 				width:  op.width
 				height: op.height
 			}
+			context.anchor_counts[op.id] = default_connection_anchor_points_per_side
 			if op.endpoint_alias != '' {
 				context.centers[op.endpoint_alias] = center
 				context.bounds[op.endpoint_alias] = context.bounds[op.id]
 				context.endpoint_ids[op.endpoint_alias] = op.id
+				context.anchor_counts[op.endpoint_alias] = default_connection_anchor_points_per_side
 			}
 		} else if op.kind == 'port' {
 			context.centers[op.id] = common.Point{
@@ -90,6 +94,37 @@ fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext)
 				y: op.y + op.height / 2
 			}
 			context.ports[op.id] = true
+			context.anchor_counts[op.id] = 1
+		}
+	}
+}
+
+fn index_anchor_objects(node ast.Node, mut context request.ConnectionContext) ! {
+	if node.tag == 'anchor' {
+		id := node.attr('id')
+		x := signed_dimension(node.attr('x'), 'anchor x')!
+		y := signed_dimension(node.attr('y'), 'anchor y')!
+		width := dimension(node.attr('width'), 0, 'anchor width')!
+		height := dimension(node.attr('height'), 0, 'anchor height')!
+		points_per_side := dimension_int(node.attr('points-per-side'),
+			default_connection_anchor_points_per_side, 'anchor points-per-side')!
+		context.centers[id] = common.Point{
+			x: x + width / 2
+			y: y + height / 2
+		}
+		context.bounds[id] = common.Bounds{
+			x:      x
+			y:      y
+			width:  width
+			height: height
+		}
+		context.endpoint_ids[id] = id
+		context.anchor_counts[id] = points_per_side
+		return
+	}
+	for child in node.children {
+		if child.tag != 'frame' {
+			index_anchor_objects(child, mut context)!
 		}
 	}
 }
@@ -199,8 +234,11 @@ fn connection_endpoint_anchors(
 	anchor_attr := if is_source { 'src-anchor' } else { 'dst-anchor' }
 	side_text := context.connection.attr(side_attr)
 	anchor_text := context.connection.attr(anchor_attr)
+	points_per_side := context.anchor_counts[id] or {
+		default_connection_anchor_points_per_side
+	}
 	side := resolve_connection_side(box, side_text, anchor_text, other)!
-	position := connection_anchor_position(anchor_text)!
+	position := connection_anchor_position_for_count(anchor_text, points_per_side)!
 	fixed_side := (side_text != '' && side_text != 'auto') || anchor_text.contains('-')
 	pin_preferred := anchor_text != ''
 	anchor_slot := if anchor_text.contains('-') {
@@ -210,9 +248,9 @@ fn connection_endpoint_anchors(
 	} else {
 		'${side}-center'
 	}
-	return allocate_connection_anchor_points(point_owner, box, side, position, anchor_slot,
-		fixed_side, pin_preferred, count, reserved_anchor_points[point_owner] or { []int{} },
-		mut used_anchor_points)
+	return allocate_connection_anchor_points(point_owner, box, points_per_side, side, position,
+		anchor_slot, fixed_side, pin_preferred, count,
+		reserved_anchor_points[point_owner] or { []int{} }, mut used_anchor_points)
 }
 
 fn reserve_explicit_anchor_points(
@@ -256,8 +294,11 @@ fn reserve_explicit_anchor_points(
 			}
 			side_attr := if is_source { 'src-side' } else { 'dst-side' }
 			side := resolve_connection_side(box, connection.attr(side_attr), anchor_text, other)!
-			position := connection_anchor_position(anchor_text)!
-			anchor_index := connection_anchor_index(side, position)
+			points_per_side := current.anchor_counts[id] or {
+				default_connection_anchor_points_per_side
+			}
+			position := connection_anchor_position_for_count(anchor_text, points_per_side)!
+			anchor_index := connection_anchor_index(side, position, points_per_side)
 			point_owner := current.endpoint_ids[id] or { id }
 			mut endpoint_points := reserved[point_owner] or { []int{} }
 			if anchor_index in endpoint_points {
@@ -421,8 +462,9 @@ fn resolve_connection_endpoint(ctx request.ConnectionContext, is_source bool) !c
 		return center
 	}
 	box := ctx.bounds[id] or { return error('connection ${role} `${id}` has no bounds') }
+	points_per_side := ctx.anchor_counts[id] or { default_connection_anchor_points_per_side }
 	return connection_point(box, ctx.connection.attr(side_attr), ctx.connection.attr(anchor_attr),
-		other)
+		other, points_per_side)
 }
 
 fn connection_label(index int) string {

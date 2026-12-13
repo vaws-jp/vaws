@@ -5,19 +5,20 @@ import internal.entity.model.common
 
 pub struct ConnectionContext {
 pub mut:
-	connection   ast.Node
-	index        int
-	kind         string
-	stroke_style string
-	source_id    string
-	target_id    string
-	source       common.Point
-	target       common.Point
-	points       []common.Point
-	theme        string
-	connections  []ast.Node
-	centers      map[string]common.Point
-	bounds       map[string]common.Bounds
-	ports        map[string]bool
-	endpoint_ids map[string]string
+	connection    ast.Node
+	index         int
+	kind          string
+	stroke_style  string
+	source_id     string
+	target_id     string
+	source        common.Point
+	target        common.Point
+	points        []common.Point
+	theme         string
+	connections   []ast.Node
+	centers       map[string]common.Point
+	bounds        map[string]common.Bounds
+	ports         map[string]bool
+	endpoint_ids  map[string]string
+	anchor_counts map[string]int
 }
