@@ -362,7 +362,57 @@ fn test_csv_table_import_is_loaded_relative_to_input() {
 		assert false, err.msg()
 		return
 	}
-	assert plans[0].ops.len > 0
+	cells := plans[0].ops.filter(it.kind == 'rect')
+	assert cells.len == 12
+	assert cells[0].label == 'Service'
+	assert cells[1].label == 'Role'
+	assert cells[2].label == 'Port'
+	assert cells[3].label == 'API'
+	assert cells[4].label == 'Backend, API'
+	assert cells[11].label == '5432'
+}
+
+fn test_tsv_table_import_renders_cells() {
+	doc := engine_for_tests().parse_document('<vaws version="1"><frame width="720" height="420"><table id="imported" src="table-imports.tsv"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans_from(request.RenderInput{
+		document: doc
+		theme:    'light'
+		base_dir: 'test/unit/internal/usecase/v1/engine/fixtures'
+	}) or {
+		assert false, err.msg()
+		return
+	}
+	cells := plans[0].ops.filter(it.kind == 'rect')
+	assert cells.len == 6
+	assert cells[0].label == 'Service'
+	assert cells[1].label == 'Count'
+	assert cells[2].label == 'API'
+	assert cells[5].label == '2'
+}
+
+fn test_reusable_table_data_import_can_be_rendered_in_a_table() {
+	doc := engine_for_tests().parse_document('<vaws version="1"><data><table-data id="services" src="table-imports.csv"/></data><frame width="720" height="420"><table id="imported" data="services"/><table id="imported-copy" data="services"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans_from(request.RenderInput{
+		document: doc
+		theme:    'light'
+		base_dir: 'docs/src/examples/samples'
+	}) or {
+		assert false, err.msg()
+		return
+	}
+	cells := plans[0].ops.filter(it.kind == 'rect')
+	assert cells.len == 24
+	assert cells[0].label == 'Service'
+	assert cells[3].label == 'API'
+	assert cells[11].label == '5432'
+	assert cells[12].label == 'Service'
+	assert cells[23].label == '5432'
 }
 
 fn test_v2_uses_weighted_layout_anchors_styles_and_direct_lines() {

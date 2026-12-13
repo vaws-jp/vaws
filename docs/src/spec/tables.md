@@ -99,30 +99,32 @@ children, and empty rows are positioned validation errors.
 
 ## File imports
 
-CSV, TSV, JSON, and YAML files can be loaded relative to the `.xml` input
-file. Declare reusable data under the canonical `<data>` tag and reference it
-from one or more frames:
+CSV and TSV files can be loaded relative to the `.xml` input file. Declare
+reusable data under the canonical `<data>` tag and reference it from one or more
+frames:
 
 ```xml
 <data>
   <table-data id="services" src="services.csv" />
+  <table-data id="regions" src="regions.tsv" />
 </data>
 <frames>
   <frame id="inventory">
     <table data="services" title="Service Inventory" />
+    <table data="regions" title="Regions" />
   </frame>
 </frames>
 ```
 
-The format is inferred from the extension or selected with `format="csv"`,
-`tsv`, `json`, `yaml`, or `yml`. CSV and TSV require a header row. JSON and
-YAML require a top-level array of objects; their union of keys is sorted to
-produce deterministic columns. A one-off import may use `<table
-src="services.csv" />` directly.
+CSV and TSV are recognized by `.csv` and `.tsv` extensions; an optional
+`format="csv"` or `format="tsv"` can select the delimiter explicitly. The first
+row becomes the table header. A one-off import may use `<table
+src="services.csv" />` directly. Imported tables can use the same style
+attributes as inline tables.
 
 Import paths must be relative and remain inside the caller-supplied import
-filesystem. Inline rows cannot be combined with `data` or `src`. Both
-`vaws validate` and `vaws render` resolve CLI imports relative to the
-input `.xml` file.
+filesystem. A table cannot combine inline rows with `data` or `src`, or specify
+both `data` and `src`. Both `vaws validate` and `vaws render` resolve CLI
+imports relative to the input `.xml` file.
 
 See the [table example](../examples/tables.md) for a complete document.
