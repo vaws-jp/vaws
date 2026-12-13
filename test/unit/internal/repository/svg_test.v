@@ -153,6 +153,7 @@ fn test_svg_renders_debug_anchor_bounds_and_point_tooltips() {
 	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
 	assert output.contains('<rect x="10" y="10" width="40" height="30" fill="none" stroke="#7C3AED"')
 	assert output.contains('<circle cx="50" cy="20" r="4" fill="#F97316"')
+	assert output.count('<g data-vaws-debug="anchor">') == 2
 	assert output.contains('<title>hub right-2 (used)</title>')
 }
 

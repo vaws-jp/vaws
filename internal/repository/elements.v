@@ -34,12 +34,16 @@ fn write_visual_operation(mut out strings.Builder, op common.DrawOp) {
 }
 
 fn write_anchor_debug_box(mut out strings.Builder, op common.DrawOp) {
+	out.write_string('<g data-vaws-debug="anchor">\n')
 	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" fill="none" stroke="${op.stroke}" stroke-width="${number(op.stroke_width)}" stroke-dasharray="5 3"/>\n')
 	out.write_string('<text x="${number(op.x + 4)}" y="${number(op.y + 13)}" fill="${op.stroke}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
+	out.write_string('</g>\n')
 }
 
 fn write_anchor_debug_point(mut out strings.Builder, op common.DrawOp) {
+	out.write_string('<g data-vaws-debug="anchor">\n')
 	out.write_string('<circle cx="${number(op.x)}" cy="${number(op.y)}" r="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}" stroke-width="${number(op.stroke_width)}"><title>${xml.escape_text(op.label, xml.EscapeConfig{})}</title></circle>\n')
+	out.write_string('</g>\n')
 }
 
 fn write_metadata_tag(mut out strings.Builder, op common.DrawOp) {
