@@ -7,6 +7,20 @@ import strings
 import internal.entity.model.common
 
 fn write_visual_operations(mut out strings.Builder, ops []common.DrawOp) {
+	// Paint group backgrounds before connectors so opaque stacks cannot hide routes.
+	for op in ops {
+		if op.kind != 'group' || !op.visible {
+			continue
+		}
+		if op.opacity != 1 {
+			out.write_string('<g opacity="${number(op.opacity)}">\n')
+		}
+		write_group_frames(mut out, op)
+		if op.opacity != 1 {
+			out.write_string('</g>\n')
+		}
+	}
+	write_connection_lines(mut out, ops)
 	for op in ops {
 		if op.kind == 'line' || !op.visible {
 			continue
@@ -51,8 +65,7 @@ fn write_metadata_tag(mut out strings.Builder, op common.DrawOp) {
 	out.write_string('<text x="${number(op.x + 8)}" y="${number(op.y + op.height / 2)}" dominant-baseline="middle" fill="${op.text_color}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
 }
 
-fn write_group(mut out strings.Builder, op common.DrawOp) {
-	tag_height := config.default_item_size
+fn write_group_frames(mut out strings.Builder, op common.DrawOp) {
 	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
 	if op.stack_step > 0 {
 		write_group_frame(mut out, op, op.x + op.stack_step * 2, op.y + op.stack_step * 2,
@@ -61,6 +74,11 @@ fn write_group(mut out strings.Builder, op common.DrawOp) {
 			dash)
 	}
 	write_group_frame(mut out, op, op.x, op.y, op.fill, dash)
+}
+
+fn write_group(mut out strings.Builder, op common.DrawOp) {
+	tag_height := config.default_item_size
+	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
 	if op.label != '' {
 		icon_space := if op.icon_data != '' {
 			config.default_group_icon_label_space

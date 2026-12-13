@@ -87,6 +87,7 @@ fn test_stacked_group_fills_three_inset_frames_and_preserves_explicit_color() {
 		height:     80
 		background: '#FFFFFF'
 		ops:        [
+			common.DrawOp{ kind: 'line', x: 5, y: 30, x2: 45, y2: 30, stroke: '#112233' },
 			common.DrawOp{
 				kind:       'group'
 				x:          10
@@ -117,6 +118,8 @@ fn test_stacked_group_fills_three_inset_frames_and_preserves_explicit_color() {
 	}
 	assert back_farthest_index < back_nearest_index
 	assert back_nearest_index < front_index
+	line_index := output.index('<line ') or { -1 }
+	assert front_index < line_index
 	assert 20 + 60 == 10 + 60 + 10
 	assert 20 + 40 == 10 + 40 + 10
 }

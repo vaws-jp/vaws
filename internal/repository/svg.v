@@ -29,7 +29,6 @@ pub fn (rcvr SVG_RENDERER) render_svg(plan common.Plan) !string {
 	mut out := strings.new_builder(2048)
 	write_svg_header(mut out, plan)
 	if plan.layers.len == 0 {
-		write_connection_lines(mut out, plan.ops)
 		write_visual_operations(mut out, plan.ops)
 		write_connection_labels(mut out, plan.ops)
 	} else {
@@ -51,14 +50,12 @@ fn write_layered_operations(mut out strings.Builder, plan common.Plan) {
 			out.write_string(' opacity="${number(layer.opacity)}"')
 		}
 		out.write_string('>\n')
-		write_connection_lines(mut out, layer_ops)
 		write_visual_operations(mut out, layer_ops)
 		write_connection_labels(mut out, layer_ops)
 		out.write_string('</g>\n')
 	}
 	// Frame-owned metadata is unlayered and must remain above all frame layers.
 	unlayered := plan.ops.filter(it.layer_id == '')
-	write_connection_lines(mut out, unlayered)
 	write_visual_operations(mut out, unlayered)
 	write_connection_labels(mut out, unlayered)
 }
