@@ -7,6 +7,7 @@
 | page `<frame>` | `paper-size` | `A0`–`A6`, `Letter`, `Legal`, `Tabloid`, `Executive`, or `Widescreen`; derives canvas dimensions at 96 SVG pixels per inch |
 | page `<frame>` | `orientation` | `portrait` or `landscape`; defaults to landscape when page attributes are set |
 | page `<frame>` | `width`, `height` | Canvas size in layout pixels; each explicit dimension overrides the paper-derived value |
+| page `<frame>` | `debug="true"` | Shows connection-point markers and invisible anchor bounds for inspecting endpoint allocation |
 | page `<frame>` | `margin`, `margin-*` | Inset diagram content without shrinking the paper frame |
 | identified child `<frame>` | `title`, `version` | Enable the page metadata band and supply visible built-in values; child `version` is a content revision, not the DSL version |
 | frame `<metadata>` | `position` | `top` (default) or `bottom` |

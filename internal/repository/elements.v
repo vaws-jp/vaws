@@ -24,11 +24,22 @@ fn write_visual_operations(mut out strings.Builder, ops []common.DrawOp) {
 fn write_visual_operation(mut out strings.Builder, op common.DrawOp) {
 	match op.kind {
 		'metadata_tag' { write_metadata_tag(mut out, op) }
+		'anchor_debug_box' { write_anchor_debug_box(mut out, op) }
+		'anchor_debug_point' { write_anchor_debug_point(mut out, op) }
 		'group' { write_group(mut out, op) }
 		'port' { write_port(mut out, op) }
 		'item' { write_item(mut out, op) }
 		else { write_shape(mut out, op) }
 	}
+}
+
+fn write_anchor_debug_box(mut out strings.Builder, op common.DrawOp) {
+	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" fill="none" stroke="${op.stroke}" stroke-width="${number(op.stroke_width)}" stroke-dasharray="5 3"/>\n')
+	out.write_string('<text x="${number(op.x + 4)}" y="${number(op.y + 13)}" fill="${op.stroke}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
+}
+
+fn write_anchor_debug_point(mut out strings.Builder, op common.DrawOp) {
+	out.write_string('<circle cx="${number(op.x)}" cy="${number(op.y)}" r="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}" stroke-width="${number(op.stroke_width)}"><title>${xml.escape_text(op.label, xml.EscapeConfig{})}</title></circle>\n')
 }
 
 fn write_metadata_tag(mut out strings.Builder, op common.DrawOp) {

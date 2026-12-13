@@ -81,6 +81,41 @@ fn test_group_tag_header_border_matches_icon_frame_size() {
 	assert output.contains('<text x="44" y="20" dominant-baseline="middle"')
 }
 
+fn test_svg_renders_debug_anchor_bounds_and_point_tooltips() {
+	plan := common.Plan{
+		width:      120
+		height:     80
+		background: '#FFFFFF'
+		ops:        [
+			common.DrawOp{
+				kind:         'anchor_debug_box'
+				label:        'hub (4/side)'
+				x:            10
+				y:            10
+				width:        40
+				height:       30
+				stroke:       '#7C3AED'
+				stroke_width: 1.5
+				font_size:    11
+			}
+			common.DrawOp{
+				kind:         'anchor_debug_point'
+				label:        'hub right-2 (used)'
+				x:            50
+				y:            20
+				radius:       4
+				fill:         '#F97316'
+				stroke:       '#C2410C'
+				stroke_width: 1
+			},
+		]
+	}
+	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	assert output.contains('<rect x="10" y="10" width="40" height="30" fill="none" stroke="#7C3AED"')
+	assert output.contains('<circle cx="50" cy="20" r="4" fill="#F97316"')
+	assert output.contains('<title>hub right-2 (used)</title>')
+}
+
 fn test_svg_groups_layers_in_stable_z_order_and_applies_opacity() {
 	plan := common.Plan{
 		width:  100

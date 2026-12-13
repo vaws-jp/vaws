@@ -110,6 +110,10 @@ box. Connections may terminate on another anchor object to create routing
 junctions. The VS Code preview also omits the objects and displays only their
 connection lines.
 
+Set `debug="true"` on a `<frame>` to inspect endpoint allocation. The debug
+overlay outlines invisible anchors, marks all available connection points, and
+fills points currently used by connections. It is disabled by default.
+
 For a page link, endpoint binding and page-terminal side selection may
 deliberately use different sides:
 

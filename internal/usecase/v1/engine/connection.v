@@ -8,12 +8,13 @@ import internal.entity.model.common
 fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	mut context := request.ConnectionContext{
-		theme:         plan.theme
-		centers:       map[string]common.Point{}
-		bounds:        map[string]common.Bounds{}
-		ports:         map[string]bool{}
-		endpoint_ids:  map[string]string{}
-		anchor_counts: map[string]int{}
+		theme:          plan.theme
+		centers:        map[string]common.Point{}
+		bounds:         map[string]common.Bounds{}
+		ports:          map[string]bool{}
+		endpoint_ids:   map[string]string{}
+		anchor_counts:  map[string]int{}
+		anchor_objects: map[string]bool{}
 	}
 	index_plan_endpoints(plan, mut context)
 	index_anchor_objects(frame, mut context)!
@@ -43,6 +44,9 @@ fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 			plan.ops[index].opacity = display.opacity
 			plan.ops[index].z_index = display.z_index
 		}
+	}
+	if parse_bool(frame.attr('debug'), false, 'debug')! {
+		append_anchor_debug_operations(context, used_anchor_points, mut plan)!
 	}
 }
 
@@ -120,12 +124,72 @@ fn index_anchor_objects(node ast.Node, mut context request.ConnectionContext) ! 
 		}
 		context.endpoint_ids[id] = id
 		context.anchor_counts[id] = points_per_side
+		context.anchor_objects[id] = true
 		return
 	}
 	for child in node.children {
 		if child.tag != 'frame' {
 			index_anchor_objects(child, mut context)!
 		}
+	}
+}
+
+fn append_anchor_debug_operations(
+	context request.ConnectionContext,
+	used_anchor_points map[string][]int,
+	mut plan common.Plan
+) ! {
+	mut endpoint_ids := []string{}
+	for id, owner in context.endpoint_ids {
+		if id == owner {
+			endpoint_ids << id
+		}
+	}
+	endpoint_ids.sort()
+	for id in endpoint_ids {
+		points_per_side := context.anchor_counts[id] or {
+			default_connection_anchor_points_per_side
+		}
+		used := used_anchor_points[id] or { []int{} }
+		if id in context.ports {
+			point := context.centers[id] or { continue }
+			append_anchor_debug_point(mut plan, id, point, 0 in used)
+			continue
+		}
+		box := context.bounds[id] or { continue }
+		if id in context.anchor_objects {
+			plan.ops << common.DrawOp{
+				kind:         'anchor_debug_box'
+				label:        '${id} (${points_per_side}/side)'
+				x:            box.x
+				y:            box.y
+				width:        box.width
+				height:       box.height
+				fill:         'none'
+				stroke:       '#7C3AED'
+				style:        'dashed'
+				stroke_width: 1.5
+				font_size:    11
+			}
+		}
+		for index in 0 .. points_per_side * 4 {
+			point := connection_anchor_point(box, index, points_per_side)!
+			append_anchor_debug_point(mut plan, '${id} ${connection_anchor_reference(index, points_per_side)}', point, index in used)
+		}
+	}
+}
+
+fn append_anchor_debug_point(mut plan common.Plan, label string, point common.Point, used bool) {
+	plan.ops << common.DrawOp{
+		kind:         'anchor_debug_point'
+		label:        label
+		x:            point.x
+		y:            point.y
+		radius:       if used { 4 } else { 2.5 }
+		fill:         if used { '#F97316' } else { '#FFFFFF' }
+		stroke:       if used { '#C2410C' } else { '#7C3AED' }
+		style:        if used { 'used' } else { 'free' }
+		stroke_width: 1
 	}
 }
 

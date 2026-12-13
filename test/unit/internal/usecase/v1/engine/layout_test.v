@@ -432,6 +432,24 @@ fn test_anchor_object_parallel_capacity_uses_its_per_side_count() {
 	assert false, 'expected anchor object capacity to be enforced'
 }
 
+fn test_frame_debug_mode_marks_used_and_available_anchor_points() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="320" height="180" padding="0" debug="true"><anchor id="hub" x="30" y="40" width="60" height="40" points-per-side="3"/><rectangle id="service"/><connection src="hub" dst="service" kind="route" src-anchor="right-3" dst-anchor="left-3"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	debug_boxes := plans[0].ops.filter(it.kind == 'anchor_debug_box')
+	debug_points := plans[0].ops.filter(it.kind == 'anchor_debug_point')
+	assert debug_boxes.len == 1
+	assert debug_boxes[0].label == 'hub (3/side)'
+	assert debug_points.len == 32
+	assert debug_points.any(it.label == 'hub right-3' && it.style == 'used')
+	assert debug_points.any(it.label == 'hub left-1' && it.style == 'free')
+}
+
 fn test_v2_inherits_root_item_size_and_frame_padding() {
 	doc := engine_for_tests().parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
 		assert false, err.msg()
