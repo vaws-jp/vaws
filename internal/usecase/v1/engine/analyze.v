@@ -391,6 +391,7 @@ fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! 
 					node.attr('dst-anchor'))!
 				anchor_ratio: analyze_anchor_ratio(node.attr('dst-anchor'))!
 			}
+			parallel: parse_bool(node.attr('parallel'), false, 'parallel')!
 			style:    common.LineStyle{
 				color:     optional_string(node.attr('color'))
 				width:     dimension_value(node.attr('stroke-width'), 1.0, 'stroke width')!

@@ -35,6 +35,7 @@ child tags are validation errors.
 | `src`, `dst` | Catalog ID or `id`/`name`/`ref` of an item, AWS group, rectangle, port, or identified child frame |
 | `src-side`, `dst-side` | Optional endpoint side: `top`, `right`, `bottom`, or `left` |
 | `src-anchor`, `dst-anchor` | Optional edge anchor: `top-1` through `top-5`, `right-1` through `right-5`, `bottom-1` through `bottom-5`, or `left-1` through `left-5` |
+| `parallel` | `true` or `false` (`1` and `0` are aliases) | `false` |
 | `src-frame-side`, `dst-frame-side` | Cross-frame-only logical page side, independent of the endpoint side; the drawable terminal uses that side's inward inset line |
 | `src-frame-anchor`, `dst-frame-anchor` | Cross-frame-only page side and tangent slot, using the same side/slot grammar; normal inset preserves the slot coordinate |
 | `kind` | `connection`, `route`, `traffic`, or omitted for the default connection |
@@ -144,6 +145,19 @@ pair.
 
 Traffic lines that share endpoints with a route are drawn beside the route lane
 when possible.
+
+Set `parallel="true"` on every connection in a bundle to draw connections with
+the same resolved `src` and `dst` as separate lanes. The lanes follow document
+order, stay attached to the same endpoints, and are spaced 4 layout pixels apart
+around the original route. Unmarked connections keep their existing routing.
+`parallel` is local to each `<connection>` and is not inherited from
+`<connections>`.
+
+```xml
+<connection src="web" dst="app" kind="route" parallel="true" />
+<connection src="web" dst="app" kind="traffic" parallel="true" />
+<connection src="web" dst="app" kind="traffic" parallel="true" />
+```
 
 ## Cross-frame Connections
 

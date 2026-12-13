@@ -3,6 +3,7 @@
 | Attribute | Values | Default |
 |---|---|---|
 | `kind` | `connection`, `route`, `traffic`, or omitted | normal connection |
+| `parallel` | `true`, `false` (`1` / `0` aliases) | `false`; opt into a shared parallel bundle |
 | `color` | six-digit `#RRGGBB` | depends on `kind` |
 | `stroke-width`, `width` | positive number | `1` |
 | `stroke-style` | `solid`, `dashed`, `dotted` | `solid` |
@@ -28,8 +29,8 @@ label's 4-pixel inward and tangent gaps are measured from that final terminal.
 A `<connections>` group inherits only non-empty `arrowhead-size`, `kind`,
 `color`, `stroke-width`, `width`, `stroke-style`, `start-arrowhead`,
 `end-arrowhead`, `arrowhead`, `scale`, `coordinate-scale`, and `grid` values.
-Child values override them. Endpoints, sides, anchors, and bend/point/via data
-are never inherited.
+Child values override them. Endpoints, sides, anchors, `parallel`, and
+bend/point/via data are never inherited.
 
 Unknown non-empty `kind`, `stroke-style`, and arrowhead values are validation
 errors. V1 also rejects `arrowhead-size="m"` and `"l"` instead of silently

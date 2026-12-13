@@ -183,12 +183,75 @@ fn routed_connection_points(route request.ConnectionContext, plan common.Plan) !
 			'connection grid')!
 	}
 	mut points := orthogonal_route_points(mut route_ctx)
+	parallel_bundle := has_parallel_connection_peers(route.connection, route.connections)!
+	mut offset := parallel_connection_offset(route.connection, route.connections, route.index)!
 	if route.kind == 'traffic'
-		&& has_matching_route(route.connections, route.source_id, route.target_id) {
+		&& has_matching_route(route.connections, route.source_id, route.target_id)
+		&& !parallel_bundle {
 		logger.debug('IUVECRCP0001', 'offsetting duplicate route ${route.source_id} -> ${route.target_id}')
-		points = offset_route_points(points, config.default_traffic_offset)
+		offset += config.default_traffic_offset
+	}
+	if offset != 0 {
+		points = offset_route_points(points, offset)
 	}
 	return points
+}
+
+fn parallel_connection_offset(
+	connection ast.Node,
+	connections []ast.Node,
+	connection_index int
+) !f64 {
+	if !parse_bool(connection.attr('parallel'), false, 'parallel')! {
+		return 0
+	}
+	source_id := endpoint_id(connection.attr('src'))
+	target_id := endpoint_id(connection.attr('dst'))
+	mut parallel_count := 0
+	mut parallel_position := -1
+	mut current_connection_index := 0
+	for candidate in connections {
+		if candidate.tag == 'line' {
+			continue
+		}
+		current_connection_index++
+		if !parse_bool(candidate.attr('parallel'), false, 'parallel')!
+			|| endpoint_id(candidate.attr('src')) != source_id
+			|| endpoint_id(candidate.attr('dst')) != target_id {
+			continue
+		}
+		if current_connection_index == connection_index {
+			parallel_position = parallel_count
+		}
+		parallel_count++
+	}
+	if parallel_count < 2 || parallel_position < 0 {
+		return 0
+	}
+	centered_position := f64(parallel_position) - f64(parallel_count - 1) / 2
+	return centered_position * config.default_parallel_connection_offset
+}
+
+fn has_parallel_connection_peers(connection ast.Node, connections []ast.Node) !bool {
+	if !parse_bool(connection.attr('parallel'), false, 'parallel')! {
+		return false
+	}
+	source_id := endpoint_id(connection.attr('src'))
+	target_id := endpoint_id(connection.attr('dst'))
+	mut parallel_count := 0
+	for candidate in connections {
+		if candidate.tag == 'line'
+			|| !parse_bool(candidate.attr('parallel'), false, 'parallel')!
+			|| endpoint_id(candidate.attr('src')) != source_id
+			|| endpoint_id(candidate.attr('dst')) != target_id {
+			continue
+		}
+		parallel_count++
+		if parallel_count > 1 {
+			return true
+		}
+	}
+	return false
 }
 
 fn routed_connection_op(route request.ConnectionContext) !common.DrawOp {

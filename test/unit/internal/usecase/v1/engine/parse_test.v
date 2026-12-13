@@ -116,6 +116,20 @@ fn test_connection_endpoint_children_reject_ambiguous_values() {
 	assert false, 'expected ambiguous endpoint references to fail'
 }
 
+fn test_parallel_connection_attribute_is_typed_and_validated() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target" parallel="true"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	assert doc.semantic.frames[0].layers[0].connections[0].parallel
+
+	engine_for_tests().parse_document('<frame><connection src="source" dst="target" parallel="sometimes"/></frame>') or {
+		assert err.msg().contains('parallel must be true or false')
+		return
+	}
+	assert false, 'expected invalid parallel value to fail'
+}
+
 fn test_raw_node_segments_preserve_interleaved_text_and_cdata_order() {
 	doc := engine_for_tests().parse_document('<frame><table>alpha<![CDATA[beta]]><row><cell>gamma</cell></row>delta</table></frame>') or {
 		assert false, err.msg()

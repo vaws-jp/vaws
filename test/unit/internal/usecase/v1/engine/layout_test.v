@@ -343,6 +343,32 @@ fn test_connection_endpoint_children_render_at_independent_anchor_positions() {
 	assert connection.y2 == rectangles[1].y + rectangles[1].height * 0.7
 }
 
+fn test_parallel_connections_with_same_endpoints_are_spread_evenly() {
+	doc := engine_for_tests().parse_document('<vaws version="2"><frame width="360" height="200" padding="0"><row gap="20"><col span="3"><rectangle id="source"/></col><col weight="9"><rectangle id="target"/></col></row><connection id="parallel-1" src="source" dst="target" kind="route" parallel="true"/><connection id="parallel-2" src="source" dst="target" kind="traffic" parallel="true"/><connection id="parallel-3" src="source" dst="target" kind="traffic" parallel="true"/></frame></vaws>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	rectangles := plans[0].ops.filter(it.kind == 'rect')
+	connections := plans[0].ops.filter(it.kind == 'line' && it.id.starts_with('parallel-'))
+	assert connections.len == 3
+	assert rectangles[0].y + rectangles[0].height / 2 == rectangles[1].y +
+		rectangles[1].height / 2
+	for connection in connections {
+		assert connection.points[0].x == rectangles[0].x + rectangles[0].width
+		assert connection.points[0].y == rectangles[0].y + rectangles[0].height / 2
+		assert connection.points[connection.points.len - 1].x == rectangles[1].x
+		assert connection.points[connection.points.len - 1].y == rectangles[1].y +
+			rectangles[1].height / 2
+	}
+	assert connections[0].points[1].y == rectangles[0].y + rectangles[0].height / 2 - 4
+	assert connections[1].points[1].y == rectangles[0].y + rectangles[0].height / 2
+	assert connections[2].points[1].y == rectangles[0].y + rectangles[0].height / 2 + 4
+}
+
 fn test_v2_inherits_root_item_size_and_frame_padding() {
 	doc := engine_for_tests().parse_document('<vaws version="2" item-size="24"><frame width="200" height="100" class="pa-3"><item id="13" name="lambda" dx="-2" dy="3"/></frame></vaws>') or {
 		assert false, err.msg()
