@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (e.g. 0.0.1 — without leading v). When set, it must match VERSION.'
+        description: 'Version to release (e.g. 1.2.3 — without leading v). When set, it must match VERSION.'
         required: false
         type: string
 

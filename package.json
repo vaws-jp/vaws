@@ -1,6 +1,6 @@
 {
   "name": "@vaws-jp/vaws",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "vaws CLI for rendering AWS architecture XML diagrams to SVG",
   "keywords": [
     "vaws",
