@@ -23,20 +23,39 @@ fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model
 	mut shapes := []pptx_model.Shape{}
 	if plan.layers.len == 0 {
 		ops := shared.ordered_draw_operations(plan.ops)
-		append_visual_operations(mut shapes, ops, 1, plan.background, settings)
+		append_group_frames_for_operations(mut shapes, ops, 1, plan.background)
+		append_visual_operations(mut shapes, ops, 1, settings)
 		append_connection_labels(mut shapes, ops, 1, settings)
+		append_group_headers_for_operations(mut shapes, ops, 1, settings)
 	} else {
-		for layer in shared.ordered_draw_layers(plan.layers) {
+		ordered_layers := shared.ordered_draw_layers(plan.layers)
+		for layer in ordered_layers {
 			if !layer.visible {
 				continue
 			}
 			ops := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
-			append_visual_operations(mut shapes, ops, layer.opacity, plan.background, settings)
-			append_connection_labels(mut shapes, ops, layer.opacity, settings)
+			append_group_frames_for_operations(mut shapes, ops, layer.opacity, plan.background)
 		}
 		unlayered := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == ''))
-		append_visual_operations(mut shapes, unlayered, 1, plan.background, settings)
+		append_group_frames_for_operations(mut shapes, unlayered, 1, plan.background)
+		for layer in ordered_layers {
+			if !layer.visible {
+				continue
+			}
+			ops := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
+			append_visual_operations(mut shapes, ops, layer.opacity, settings)
+			append_connection_labels(mut shapes, ops, layer.opacity, settings)
+		}
+		append_visual_operations(mut shapes, unlayered, 1, settings)
 		append_connection_labels(mut shapes, unlayered, 1, settings)
+		for layer in ordered_layers {
+			if !layer.visible {
+				continue
+			}
+			ops := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
+			append_group_headers_for_operations(mut shapes, ops, layer.opacity, settings)
+		}
+		append_group_headers_for_operations(mut shapes, unlayered, 1, settings)
 	}
 	return pptx_model.Slide{
 		frame_id:   plan.id
@@ -48,21 +67,7 @@ fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model
 }
 
 fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64,
-	background string, settings config.Settings) {
-	for original in ops {
-		if original.kind != 'group' {
-			continue
-		}
-		op := with_layer_opacity(original, layer_opacity)
-		append_group_frames(mut shapes, op, background)
-	}
-	for original in ops {
-		if original.kind != 'group' {
-			continue
-		}
-		op := with_layer_opacity(original, layer_opacity)
-		append_group_header(mut shapes, op, settings)
-	}
+	settings config.Settings) {
 	for original in ops {
 		if original.kind != 'line' {
 			continue
@@ -71,7 +76,7 @@ fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.D
 		append_connection_line(mut shapes, op, settings)
 	}
 	for original in ops {
-		if original.kind == 'line' || !original.visible {
+		if original.kind in ['line', 'group'] || !original.visible {
 			continue
 		}
 		op := with_layer_opacity(original, layer_opacity)
@@ -83,6 +88,28 @@ fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.D
 			'item' { append_item(mut shapes, op, settings) }
 			else { append_basic_shape(mut shapes, op) }
 		}
+	}
+}
+
+fn append_group_headers_for_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp,
+	layer_opacity f64, settings config.Settings) {
+	for original in ops {
+		if original.kind != 'group' {
+			continue
+		}
+		op := with_layer_opacity(original, layer_opacity)
+		append_group_header(mut shapes, op, settings)
+	}
+}
+
+fn append_group_frames_for_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp,
+	layer_opacity f64, background string) {
+	for original in ops {
+		if original.kind != 'group' {
+			continue
+		}
+		op := with_layer_opacity(original, layer_opacity)
+		append_group_frames(mut shapes, op, background)
 	}
 }
 

@@ -97,11 +97,13 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 	assert archive_text.contains('ppt/slides/slide2.xml')
 	assert archive_text.contains('<p:sldId id="256" r:id="rId2"/>')
 	assert archive_text.contains('<p:sldId id="257" r:id="rId3"/>')
+	assert archive_text.contains('<p:sldLayoutId id="2147483649" r:id="rId1"/>')
 	assert archive_text.contains('name="vpc-shape"')
 	assert archive_text.contains('name="route-connection-1"')
 	assert archive_text.contains('name="route-connection-2"')
 	assert archive_text.count('<a:prstGeom prst="line">') == 2
 	assert archive_text.count('<a:tailEnd type="triangle"') == 1
+	assert archive_text.contains('<a:tailEnd type="triangle" w="sm" len="sm"/>')
 	assert archive_text.contains('<a:custGeom>')
 	assert archive_text.contains('availability-zone-group-frame-back-2')
 	assert archive_text.contains('<a:solidFill><a:srgbClr val="FFFFFF"')
@@ -111,6 +113,7 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 	assert archive_text.contains('VPC &amp; services')
 	assert archive_text.contains('Database')
 	assert !archive_text.contains('ppt/media/diagram1.svg')
+	assert !archive_text.contains('name="availability-zone-shape"')
 	group_back_index := archive_text.index('name="availability-zone-group-frame-back-2"') or { -1 }
 	group_header_index := archive_text.index('name="availability-zone-group-label-tab"') or { -1 }
 	first_line_index := archive_text.index('name="route-connection-1"') or { -1 }
@@ -118,8 +121,81 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 	assert group_back_index >= 0
 	assert group_header_index >= 0
 	assert group_back_index < group_header_index
-	assert group_header_index < first_line_index
 	assert first_line_index < first_diagram_shape_index
+	assert first_diagram_shape_index < group_header_index
+}
+
+fn test_pptx_group_frames_are_behind_shapes_from_all_layers() {
+	renderer := pptx_repository.init_pptx_renderer(config.load())
+	plan := common.Plan{
+		width:  100
+		height: 80
+		layers: [
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'high'
+				}
+				Display:  common.Display{
+					z_index: 20
+					visible: true
+				}
+			},
+			common.DrawLayer{
+				Identity: common.Identity{
+					id: 'low'
+				}
+				Display:  common.Display{
+					z_index: 10
+					visible: true
+				}
+			},
+		]
+		ops:    [
+			common.DrawOp{
+				kind:     'group'
+				id:       'high-group'
+				layer_id: 'high'
+				label:    'High Group'
+				x:        10
+				y:        10
+				width:    80
+				height:   60
+				fill:     'none'
+				stroke:   '#98A2B3'
+				visible:  true
+			},
+			common.DrawOp{
+				kind:     'rect'
+				id:       'low-shape'
+				layer_id: 'low'
+				x:        20
+				y:        20
+				width:    20
+				height:   20
+				fill:     '#FFFFFF'
+				stroke:   '#475467'
+				visible:  true
+			},
+		]
+	}
+	content := renderer.render_pptx([plan]) or {
+		assert false, err.msg()
+		return
+	}
+	archive_text := content.bytestr()
+	group_frame_index := archive_text.index('name="high-group-group-frame"') or { -1 }
+	shape_index := archive_text.index('name="low-shape-shape"') or { -1 }
+	group_tag_index := archive_text.index('name="high-group-group-label-tab"') or { -1 }
+	assert group_frame_index >= 0
+	assert shape_index >= 0
+	assert group_tag_index >= 0
+	assert group_frame_index < shape_index
+	assert shape_index < group_tag_index
+	group_tag_xml := archive_text[group_tag_index..]
+	tag_fill_index := group_tag_xml.index('<a:solidFill><a:srgbClr val="FFFFFF"') or { -1 }
+	tag_end_index := group_tag_xml.index('</p:sp>') or { -1 }
+	assert tag_fill_index >= 0
+	assert tag_end_index > tag_fill_index
 }
 
 fn test_pptx_renderer_rejects_empty_presentations() {

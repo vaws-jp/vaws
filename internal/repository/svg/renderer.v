@@ -30,7 +30,7 @@ pub fn (rcvr SVG_RENDERER) render_svg(plan diagram.Plan) !svg_model.Document {
 		return error('SVG dimensions must be positive')
 	}
 	mut out := strings.new_builder(2048)
-	write_svg_header(mut out, plan)
+	write_svg_header(mut out, plan, settings)
 	if plan.layers.len == 0 {
 		write_visual_operations(mut out, plan.ops, settings)
 		write_connection_labels(mut out, plan.ops, settings)
@@ -65,11 +65,20 @@ fn write_layered_operations(mut out strings.Builder, plan diagram.Plan, settings
 	write_connection_labels(mut out, unlayered, settings)
 }
 
-fn write_svg_header(mut out strings.Builder, plan diagram.Plan) {
+fn write_svg_header(mut out strings.Builder, plan diagram.Plan, settings config.Settings) {
+	marker_size := svg_arrowhead_marker_size(settings.default_arrowhead_size)
 	out.write_string('<?xml version="1.0" encoding="UTF-8"?>\n')
 	out.write_string('<svg xmlns="http://www.w3.org/2000/svg" width="${number(plan.width)}" height="${number(plan.height)}" viewBox="0 0 ${number(plan.width)} ${number(plan.height)}">\n')
-	out.write_string('<defs><marker id="vaws-arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"/></marker></defs>\n')
+	out.write_string('<defs><marker id="vaws-arrow" markerWidth="${number(marker_size)}" markerHeight="${number(marker_size)}" refX="${number(marker_size - 1)}" refY="${number(marker_size / 2)}" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M 0 0 L ${number(marker_size)} ${number(marker_size / 2)} L 0 ${number(marker_size)} z" fill="context-stroke"/></marker></defs>\n')
 	out.write_string('<rect x="0" y="0" width="100%" height="100%" fill="${plan.background}"/>\n')
+}
+
+fn svg_arrowhead_marker_size(size string) f64 {
+	return match size {
+		'm' { 10 }
+		'l' { 14 }
+		else { 6 }
+	}
 }
 
 fn number(value f64) string {

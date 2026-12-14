@@ -45,6 +45,7 @@ pub:
 	frame_metadata_tag_height                 f64
 	frame_metadata_clearance                  f64
 	default_connection_grid                   f64
+	default_arrowhead_size                    string
 	default_connection_stroke_width           f64
 	default_line_stroke_width                 f64
 	default_connection_label_font_size        f64

@@ -31,6 +31,7 @@ fn test_svg_output_escapes_text() {
 	}
 	assert output.xml.contains('&lt;API &amp; worker&gt;')
 	assert output.xml.contains('<svg ')
+	assert output.xml.contains('markerWidth="6" markerHeight="6" refX="5" refY="3"')
 }
 
 fn test_svg_renders_embedded_service_icon() {

@@ -32,13 +32,14 @@ pub fn (rcvr PPTX_RENDERER) render_pptx(plans []diagram_model.Plan) ![]u8 {
 		logger.error('IRPRRP0001', 'slide count is zero')
 		return error('PPTX presentation must contain at least one slide')
 	}
-	presentation := presentation_from_plans(plans, rcvr.config.settings())
-	package := build_pptx_package(presentation)!
+	settings := rcvr.config.settings()
+	presentation := presentation_from_plans(plans, settings)
+	package := build_pptx_package(presentation, settings)!
 	logger.debug('IRPRRP0002', 'slides=${plans.len} parts=${package.parts.len}')
 	return zip_package(package)
 }
 
-fn build_pptx_package(presentation pptx_model.Presentation) !pptx_model.Package {
+fn build_pptx_package(presentation pptx_model.Presentation, settings config.Settings) !pptx_model.Package {
 	mut package := pptx_model.Package{
 		parts: []pptx_model.PackagePart{cap: 9 + presentation.slides.len * 4}
 	}
@@ -58,7 +59,7 @@ fn build_pptx_package(presentation pptx_model.Presentation) !pptx_model.Package 
 	for index, slide in presentation.slides {
 		slide_number := index + 1
 		add_package_part(mut package, 'ppt/slides/slide${slide_number}.xml',
-			slide_xml(slide))
+			slide_xml(slide, settings))
 		add_package_part(mut package, 'ppt/slides/_rels/slide${slide_number}.xml.rels',
 			slide_relationships_xml(slide, slide_number))
 		mut picture_index := 0
@@ -142,7 +143,7 @@ fn presentation_relationships_xml(slide_count int) string {
 }
 
 fn slide_master_xml() string {
-	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="vaws Master"><p:spTree>${empty_shape_tree()}</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="hlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:sldLayoutIdLst><p:sldLayoutId id="1" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:defRPr sz="1800"/></p:otherStyle></p:txStyles></p:sldMaster>'
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="vaws Master"><p:spTree>${empty_shape_tree()}</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="hlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:defRPr sz="1800"/></p:otherStyle></p:txStyles></p:sldMaster>'
 }
 
 fn slide_master_relationships_xml() string {
@@ -161,7 +162,7 @@ fn empty_shape_tree() string {
 	return '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
 }
 
-fn slide_xml(slide pptx_model.Slide) string {
+fn slide_xml(slide pptx_model.Slide, settings config.Settings) string {
 	mut out := strings.new_builder(4096)
 	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
 	out.write_string('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>')
@@ -174,14 +175,14 @@ fn slide_xml(slide pptx_model.Slide) string {
 			picture_index++
 			out.write_string(picture_xml(shape, slide, index + 2, picture_index))
 		} else {
-			out.write_string(shape_xml(shape, slide, index + 2))
+			out.write_string(shape_xml(shape, slide, index + 2, settings))
 		}
 	}
 	out.write_string('</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
 	return out.str()
 }
 
-fn shape_xml(shape pptx_model.Shape, slide pptx_model.Slide, shape_id int) string {
+fn shape_xml(shape pptx_model.Shape, slide pptx_model.Slide, shape_id int, settings config.Settings) string {
 	mut out := strings.new_builder(512)
 	name := if shape.name != '' { shape.name } else { 'Shape ${shape_id}' }
 	escaped_name := xml.escape_text(name, xml.EscapeConfig{})
@@ -196,7 +197,7 @@ fn shape_xml(shape pptx_model.Shape, slide pptx_model.Slide, shape_id int) strin
 	out.write_string('<p:spPr><a:xfrm${flip_attributes}><a:off x="${slide_x_emu(shape.x, slide)}" y="${slide_y_emu(shape.y, slide)}"/><a:ext cx="${shape_extent_emu(shape.width, slide)}" cy="${shape_extent_emu(shape.height, slide)}"/></a:xfrm>')
 	out.write_string(shape_geometry_xml(shape))
 	out.write_string(drawingml_fill_xml(shape.fill, shape.opacity))
-	out.write_string(drawingml_line_xml(shape, slide))
+	out.write_string(drawingml_line_xml(shape, slide, settings))
 	out.write_string('</p:spPr>')
 	if shape.text.len > 0 {
 		out.write_string(text_body_xml(shape, slide))
@@ -309,7 +310,7 @@ fn drawingml_fill_xml(color string, opacity f64) string {
 	return '<a:solidFill><a:srgbClr val="${color_value(color)}"><a:alpha val="${alpha}"/></a:srgbClr></a:solidFill>'
 }
 
-fn drawingml_line_xml(shape pptx_model.Shape, slide pptx_model.Slide) string {
+fn drawingml_line_xml(shape pptx_model.Shape, slide pptx_model.Slide, settings config.Settings) string {
 	if shape.stroke == '' || shape.stroke.to_lower_ascii() in ['none', 'transparent'] {
 		return '<a:ln><a:noFill/></a:ln>'
 	}
@@ -321,7 +322,12 @@ fn drawingml_line_xml(shape pptx_model.Shape, slide pptx_model.Slide) string {
 		out.write_string('<a:prstDash val="${shape.dash}"/>')
 	}
 	if shape.arrowhead {
-		out.write_string('<a:tailEnd type="triangle" w="med" len="med"/>')
+		size := match settings.default_arrowhead_size {
+			'm' { 'med' }
+			'l' { 'lg' }
+			else { 'sm' }
+		}
+		out.write_string('<a:tailEnd type="triangle" w="${size}" len="${size}"/>')
 	}
 	out.write_string('</a:ln>')
 	return out.str()

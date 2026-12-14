@@ -14,6 +14,7 @@ fn test_settings_are_loaded_from_vaws_toml() {
 	assert settings.default_output_format == 'svg'
 	assert settings.pptx_output_format == 'pptx'
 	assert settings.default_item_size == 32
+	assert settings.default_arrowhead_size == 's'
 	assert settings.max_dimension == 1000000
 	assert settings.frame_metadata_tag_height == 18
 }

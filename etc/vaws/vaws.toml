@@ -40,6 +40,7 @@ frame_metadata_clearance = 2.0
 
 # Connection and port defaults
 default_connection_grid = 8.0
+default_arrowhead_size = "s" # s is smallest; m and l are larger
 default_connection_stroke_width = 1.0
 default_line_stroke_width = 1.0
 default_connection_label_font_size = 8.0
