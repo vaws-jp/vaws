@@ -46,10 +46,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up V
-        uses: vlang/setup-v@v1.7
+        uses: vlang/setup-v@v1
         with:
-          version-file: .v-version
-          cache: true
+          check-latest: true
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -104,10 +103,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up V
-        uses: vlang/setup-v@v1.7
+        uses: vlang/setup-v@v1
         with:
-          version-file: .v-version
-          cache: true
+          check-latest: true
 
       - name: Build native binary
         shell: bash
