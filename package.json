@@ -19,7 +19,7 @@
   },
   "license": "MIT",
   "bin": {
-    "vaws": "bin/vaws.cjs"
+    "vaws": "./bin/vaws.cjs"
   },
   "files": [
     "bin/vaws.cjs",
@@ -36,7 +36,7 @@
     "build:npm-binaries": "scripts/build/build-npm.sh",
     "install:native": "node scripts/npm/install.cjs",
     "postinstall": "node scripts/npm/install.cjs",
-    "test:npm-installer": "node --test test/unit/scripts/npm/install_test.cjs",
+    "test:npm-installer": "node --test test/unit/scripts/npm/install_test.cjs test/unit/scripts/npm/package_bin_test.cjs",
     "test:release-metadata": "bash test/unit/scripts/build/release_metadata_test.sh"
   },
   "engines": {

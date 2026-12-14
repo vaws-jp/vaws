@@ -27,6 +27,11 @@ Once published, install the CLI with Node.js 24+ and npm 11+:
 npm install -g @vaws-jp/vaws
 ```
 
+The package `bin` mapping installs the `vaws` command in npm's executable
+directory (`$(npm prefix -g)/bin` for global installs). Ensure that directory is
+on your shell's `PATH`; local installs expose the command through
+`node_modules/.bin`.
+
 The postinstall script downloads the matching GitHub Release binary for macOS,
 Linux or Windows on x64 or arm64 and verifies its SHA-256 before installation.
 Keep lifecycle scripts enabled, or run `npm rebuild -g @vaws-jp/vaws` after
