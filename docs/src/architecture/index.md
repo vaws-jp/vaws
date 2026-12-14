@@ -53,6 +53,7 @@ known migration boundary rather than a completed Scene Graph pipeline.
 
 | Package | Contents |
 |---|---|
+| `internal/config` | Loads application settings from `etc/vaws/vaws.toml` (with an embedded fallback) and provides the logger and asset catalog. |
 | `internal/entity/model/common` | Reusable geometry, styles, identity/display, assets, and drawing-plan models. This package is independent of request/response and can be imported by every layer. |
 | `internal/entity/model/svg` | SVG document model returned by the SVG renderer. |
 | `internal/entity/model/pptx` | Presentation, slide, editable DrawingML shape, icon-picture, and OPC package-part models for PPTX output. |
@@ -63,6 +64,9 @@ known migration boundary rather than a completed Scene Graph pipeline.
 | `internal/repository/common` | Shared draw ordering/text layout helpers, icon catalog access, and project indexing. |
 | `internal/repository/svg` | SVG document serialization. |
 | `internal/repository/pptx` | PresentationML/OPC package generation with native DrawingML shapes. |
+
+SVG and PPTX repositories receive the same typed settings from `config.Configuration`.
+The shared engine uses these settings for layout, routing, and output sizing.
 
 Dependency direction is `ast → common`, `request → ast/common`, and
 `response → common` where required. `common` has no dependency on higher-level

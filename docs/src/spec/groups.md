@@ -67,3 +67,7 @@ cross-frame page-link stubs used for any other connectable endpoint.
 Group header and item label width estimates count East Asian full-width
 characters as double-width so Japanese and other full-width labels stay aligned
 across SVG and PPTX. Markdown inherits SVG text layout.
+
+In PPTX output, group frames and headers are emitted behind connectors and
+ordinary diagram shapes. A `<stack>` uses the slide background as its default
+fill; an explicit group `fill` is retained.

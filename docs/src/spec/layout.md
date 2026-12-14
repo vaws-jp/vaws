@@ -134,7 +134,7 @@ width must remain positive. Metadata `align` then positions each completed row
 independently: left and right stop one `row-gap` inside the corresponding outer
 frame edge, while center still uses the frame center.
 This metadata page-edge inset is measured from the logical frame edge and is
-independent of PPTX export `--paper-margin*` options or common-slide centering.
+independent of how PPTX content is fitted to the slide canvas.
 
 For a top band, its top edge is `frame.y + row-gap`; for a bottom band, its
 bottom edge is `frame.y + frame.height - row-gap`. The metadata-side

@@ -31,6 +31,10 @@ key/value entries in a configurable
 
 Important rules:
 
+- Application defaults are centralized in `etc/vaws/vaws.toml` and loaded by
+  `internal/config`. The file is read from the current working directory; the
+  embedded copy is used when it is absent. `default_arrowhead_size` accepts
+  `s`, `m`, or `l` for SVG and PPTX output.
 - Layout coordinates use pixels.
 - An identified child frame is one SVG artifact by default.
   `--combine-frames` combines frames into one canvas.

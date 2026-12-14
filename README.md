@@ -8,7 +8,8 @@ A declarative Diagram-as-Code engine written in V, with AWS architecture support
 
 - Create an XML sample with `vaws init -o <directory>`.
 - Validate XML syntax and basic dimensions with `vaws validate <input.xml>`.
-- Output SVG with `vaws render <input.xml> --format svg`.
+- Output SVG with `vaws render <input.xml> --format svg`, or native-shape PPTX
+  with `vaws render <input.xml> --format pptx`.
 - Multiple frames, basic shapes, container layouts, AWS group frames, port/ID connections, and light/dark themes.
 - Render `<item>` elements by catalog ID using AWS Architecture Icons.
 - Search AWS service icons with `vaws icon search <query>`.
@@ -16,6 +17,8 @@ A declarative Diagram-as-Code engine written in V, with AWS architecture support
 - Generate SVG diffs for additions, removals, and changes by ID with `diff`.
 - Convert fenced XML diagrams in Markdown to SVG and embed them with `render markdown`.
 - Process V1/V2 XML profiles with a shared layout and rendering engine.
+- PPTX exports one slide per frame. Diagram boxes, labels, and routed line
+  segments are editable DrawingML shapes; AWS icon artwork remains SVG pictures.
 - Inspect anchor allocation with `debug="true"` on a frame or `vaws render --debug`;
   use `--no-debug` to override a frame's debug attribute.
 
@@ -58,12 +61,20 @@ make test
 ./build/vaws version
 ./build/vaws validate docs/src/examples/samples/vaws-quick-start.xml
 ./build/vaws render docs/src/examples/samples/vaws-quick-start.xml -o output.svg
+./build/vaws render docs/src/examples/samples/complex-hybrid-architecture-v2.xml --format pptx -o output.pptx
 ./build/vaws diff docs/src/examples/samples/diff-before.xml docs/src/examples/samples/diff-after.xml
 ./build/vaws render markdown docs/src/examples/samples/markdown-preview.md
 ./build/vaws icon search lambda
 ```
 
 Run `make fmt` to format the V code.
+
+## Settings
+
+Application defaults are centralized in `etc/vaws/vaws.toml` and loaded by
+`internal/config`. The file is read relative to the process working directory;
+when it is unavailable, the embedded copy is used. Set `default_arrowhead_size`
+to `"s"`, `"m"`, or `"l"` to choose the default SVG and PPTX arrowhead size.
 
 ## Logging
 

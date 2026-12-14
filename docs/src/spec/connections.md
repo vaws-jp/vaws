@@ -187,13 +187,12 @@ elements each default to `parallel="1"`. `parallel` is local to each
 <connection src="web" dst="app" kind="traffic" parallel="3" />
 ```
 
-## PPTX Export in the VS Code Extension
+## PPTX Line Elements
 
-The SVG preview and SVG export retain routed polylines. Editable PPTX export
-instead draws each connection as one straight PowerPoint line from its first
-endpoint to its last. Orthogonal bends and junction routing are not preserved.
-Arrowheads use straight strokes, and every connector is emitted independently
-without grouping lines.
+The SVG preview and SVG export retain routed polylines. PPTX output exports each
+adjacent pair of route points as its own straight, editable DrawingML line,
+preserving every orthogonal bend. Line segments are independent PowerPoint
+shapes, not grouped; an arrowhead is attached only to the final segment.
 
 ## Cross-frame Connections
 
