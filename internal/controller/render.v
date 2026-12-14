@@ -2,7 +2,8 @@ module controller
 
 import internal.config
 import os
-import internal.repository
+import internal.repository.pptx as pptx_repository
+import internal.repository.svg as svg_repository
 import internal.usecase
 import internal.usecase.v1.engine
 import internal.entity.request
@@ -26,7 +27,7 @@ pub fn init_render_controller(cfg config.Configuration, render_usecase usecase.R
 
 pub fn init_default_render_controller(cfg config.Configuration) RenderController {
 	render_usecase := usecase.init_render_usecase(cfg, engine.init_engine(cfg),
-		repository.init_svg_renderer(cfg), repository.init_pptx_renderer(cfg))
+		svg_repository.init_svg_renderer(cfg), pptx_repository.init_pptx_renderer(cfg))
 	return init_render_controller(cfg, render_usecase)
 }
 

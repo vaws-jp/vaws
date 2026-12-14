@@ -2,7 +2,7 @@ module controller
 
 import internal.config
 import os
-import internal.repository
+import internal.repository.svg as svg_repository
 import internal.usecase
 import internal.usecase.v1.engine
 import internal.entity.request
@@ -24,7 +24,8 @@ pub fn init_diff_controller(cfg config.Configuration, diff_usecase usecase.DiffU
 }
 
 pub fn init_default_diff_controller(cfg config.Configuration) DiffController {
-	diff_usecase := usecase.init_diff_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
+	diff_usecase := usecase.init_diff_usecase(cfg, engine.init_engine(cfg),
+		svg_repository.init_svg_renderer(cfg))
 	return init_diff_controller(cfg, diff_usecase)
 }
 

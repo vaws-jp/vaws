@@ -1,11 +1,11 @@
-module repository
+module svg
 
 import encoding.xml
 import internal.config
 import strings
-import internal.entity.model.common
+import internal.entity.model.common as diagram
 
-fn write_connection_lines(mut out strings.Builder, ops []common.DrawOp) {
+fn write_connection_lines(mut out strings.Builder, ops []diagram.DrawOp) {
 	for op in ops {
 		if op.kind != 'line' || !op.visible {
 			continue
@@ -19,7 +19,7 @@ fn write_connection_lines(mut out strings.Builder, ops []common.DrawOp) {
 	}
 }
 
-fn line_style_attrs(op common.DrawOp) string {
+fn line_style_attrs(op diagram.DrawOp) string {
 	dash := match op.style {
 		'dashed' { ' stroke-dasharray="6 4"' }
 		'dotted' { ' stroke-dasharray="2 4"' }
@@ -34,7 +34,7 @@ fn line_style_attrs(op common.DrawOp) string {
 	return 'stroke="${op.stroke}" stroke-width="${number(stroke_width)}"${dash}${marker}'
 }
 
-fn write_polyline(mut out strings.Builder, points []common.Point, style_attrs string, opacity f64) {
+fn write_polyline(mut out strings.Builder, points []diagram.Point, style_attrs string, opacity f64) {
 	out.write_string('<polyline points="')
 	for index, point in points {
 		if index > 0 {
@@ -45,7 +45,7 @@ fn write_polyline(mut out strings.Builder, points []common.Point, style_attrs st
 	out.write_string('" fill="none" ${style_attrs}${line_opacity(opacity)}/>\n')
 }
 
-fn write_connection_labels(mut out strings.Builder, ops []common.DrawOp) {
+fn write_connection_labels(mut out strings.Builder, ops []diagram.DrawOp) {
 	for op in ops {
 		if op.kind != 'line' || op.label == '' || !op.visible {
 			continue
@@ -53,7 +53,7 @@ fn write_connection_labels(mut out strings.Builder, ops []common.DrawOp) {
 		label_point := if op.points.len > 0 {
 			op.points[op.points.len / 2]
 		} else {
-			common.Point{
+			diagram.Point{
 				x: (op.x + op.x2) / 2
 				y: (op.y + op.y2) / 2
 			}

@@ -1,7 +1,7 @@
 module internal_tests
 
 import internal.config
-import internal.repository
+import internal.repository.svg as svg_repository
 import internal.entity.model.common
 
 fn test_svg_output_escapes_text() {
@@ -25,7 +25,7 @@ fn test_svg_output_escapes_text() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan) or {
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan) or {
 		assert false, err.msg()
 		return
 	}
@@ -49,7 +49,7 @@ fn test_svg_renders_embedded_service_icon() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan) or {
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan) or {
 		assert false, err.msg()
 		return
 	}
@@ -75,7 +75,7 @@ fn test_group_tag_header_border_matches_icon_frame_size() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan)!
 	assert output.xml.contains('d="M 8 4 H 97 L 111 20 L 97 36 H 8 Z"')
 	assert output.xml.contains('<image x="8" y="4" width="32" height="32"')
 	assert output.xml.contains('<text x="44" y="20" dominant-baseline="middle"')
@@ -100,7 +100,7 @@ fn test_stacked_group_fills_three_inset_frames_and_preserves_explicit_color() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan)!
 	back_farthest := '<rect x="20" y="20" width="60" height="40" rx="0" fill="#123456" stroke="#475467"/>'
 	back_nearest := '<rect x="15" y="15" width="60" height="40" rx="0" fill="#123456" stroke="#475467"/>'
 	front := '<rect x="10" y="10" width="60" height="40" rx="0" fill="#123456" stroke="#475467"/>'
@@ -153,7 +153,7 @@ fn test_svg_renders_debug_anchor_bounds_and_point_tooltips() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan)!
 	assert output.xml.contains('<rect x="10" y="10" width="40" height="30" fill="none" stroke="#7C3AED"')
 	assert output.xml.contains('<circle cx="50" cy="20" r="4" fill="#F97316"')
 	assert output.xml.count('<g data-vaws-debug="anchor">') == 2
@@ -212,7 +212,7 @@ fn test_svg_groups_layers_in_stable_z_order_and_applies_opacity() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan)!
 	assert output.xml.contains('<g id="vaws-layer-2" data-layer-id="high" opacity="0.6">')
 	assert output.xml.index('First') or { -1 } < output.xml.index('Second') or { -1 }
 	assert output.xml.index('Second') or { -1 } < output.xml.index('High') or { -1 }
@@ -255,7 +255,7 @@ fn test_svg_hides_invisible_layers_and_elements() {
 			},
 		]
 	}
-	output := repository.init_svg_renderer(config.load()).render_svg(plan)!
+	output := svg_repository.init_svg_renderer(config.load()).render_svg(plan)!
 	assert output.xml.contains('data-layer-id="visible"')
 	assert !output.xml.contains('data-layer-id="hidden"')
 	assert !output.xml.contains('Shown')

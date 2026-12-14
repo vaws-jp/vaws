@@ -1,12 +1,13 @@
-module repository
+module svg
 
 import encoding.xml
 import internal.config
 import math
 import strings
-import internal.entity.model.common
+import internal.entity.model.common as diagram
+import internal.repository.common as shared
 
-fn write_visual_operations(mut out strings.Builder, ops []common.DrawOp) {
+fn write_visual_operations(mut out strings.Builder, ops []diagram.DrawOp) {
 	// Paint group backgrounds before connectors so opaque stacks cannot hide routes.
 	for op in ops {
 		if op.kind != 'group' || !op.visible {
@@ -35,7 +36,7 @@ fn write_visual_operations(mut out strings.Builder, ops []common.DrawOp) {
 	}
 }
 
-fn write_visual_operation(mut out strings.Builder, op common.DrawOp) {
+fn write_visual_operation(mut out strings.Builder, op diagram.DrawOp) {
 	match op.kind {
 		'metadata_tag' { write_metadata_tag(mut out, op) }
 		'anchor_debug_box' { write_anchor_debug_box(mut out, op) }
@@ -47,25 +48,25 @@ fn write_visual_operation(mut out strings.Builder, op common.DrawOp) {
 	}
 }
 
-fn write_anchor_debug_box(mut out strings.Builder, op common.DrawOp) {
+fn write_anchor_debug_box(mut out strings.Builder, op diagram.DrawOp) {
 	out.write_string('<g data-vaws-debug="anchor">\n')
 	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" fill="none" stroke="${op.stroke}" stroke-width="${number(op.stroke_width)}" stroke-dasharray="5 3"/>\n')
 	out.write_string('<text x="${number(op.x + 4)}" y="${number(op.y + 13)}" fill="${op.stroke}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
 	out.write_string('</g>\n')
 }
 
-fn write_anchor_debug_point(mut out strings.Builder, op common.DrawOp) {
+fn write_anchor_debug_point(mut out strings.Builder, op diagram.DrawOp) {
 	out.write_string('<g data-vaws-debug="anchor">\n')
 	out.write_string('<circle cx="${number(op.x)}" cy="${number(op.y)}" r="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}" stroke-width="${number(op.stroke_width)}"><title>${xml.escape_text(op.label, xml.EscapeConfig{})}</title></circle>\n')
 	out.write_string('</g>\n')
 }
 
-fn write_metadata_tag(mut out strings.Builder, op common.DrawOp) {
+fn write_metadata_tag(mut out strings.Builder, op diagram.DrawOp) {
 	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}"/>\n')
 	out.write_string('<text x="${number(op.x + 8)}" y="${number(op.y + op.height / 2)}" dominant-baseline="middle" fill="${op.text_color}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
 }
 
-fn write_group_frames(mut out strings.Builder, op common.DrawOp) {
+fn write_group_frames(mut out strings.Builder, op diagram.DrawOp) {
 	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
 	if op.stack_step > 0 {
 		write_group_frame(mut out, op, op.x + op.stack_step * 2, op.y + op.stack_step * 2,
@@ -76,7 +77,7 @@ fn write_group_frames(mut out strings.Builder, op common.DrawOp) {
 	write_group_frame(mut out, op, op.x, op.y, op.fill, dash)
 }
 
-fn write_group(mut out strings.Builder, op common.DrawOp) {
+fn write_group(mut out strings.Builder, op diagram.DrawOp) {
 	tag_height := config.default_item_size
 	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
 	if op.label != '' {
@@ -108,18 +109,18 @@ fn write_group(mut out strings.Builder, op common.DrawOp) {
 	}
 }
 
-fn write_group_frame(mut out strings.Builder, op common.DrawOp, x f64, y f64, fill string, dash string) {
+fn write_group_frame(mut out strings.Builder, op diagram.DrawOp, x f64, y f64, fill string, dash string) {
 	out.write_string('<rect x="${number(x)}" y="${number(y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${fill}" stroke="${op.stroke}"${dash}/>\n')
 }
 
-fn write_port(mut out strings.Builder, op common.DrawOp) {
+fn write_port(mut out strings.Builder, op diagram.DrawOp) {
 	out.write_string('<rect x="${number(op.x)}" y="${number(op.y)}" width="${number(op.width)}" height="${number(op.height)}" rx="${number(op.radius)}" fill="${op.fill}" stroke="${op.stroke}"/>\n')
 	if op.label != '' {
 		out.write_string('<text x="${number(op.x + op.width / 2)}" y="${number(op.y + op.height / 2)}" dominant-baseline="middle" text-anchor="middle" fill="${op.text_color}" font-family="Helvetica" font-size="${number(op.font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
 	}
 }
 
-fn write_item(mut out strings.Builder, op common.DrawOp) {
+fn write_item(mut out strings.Builder, op diagram.DrawOp) {
 	requested_icon_size := if op.icon_size > 0 {
 		op.icon_size
 	} else {
@@ -128,7 +129,7 @@ fn write_item(mut out strings.Builder, op common.DrawOp) {
 	icon_size := math.min(requested_icon_size, math.min(op.width, op.height * 0.6))
 	icon_x := op.x + (op.width - icon_size) / 2 + op.offset_x
 	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
-	label_lines := wrap_item_label(op.label, int(math.max(1.0, math.floor(config.default_item_label_width / (label_font_size * config.default_item_label_char_width)))))
+	label_lines := shared.wrap_item_label(op.label, int(math.max(1.0, math.floor(config.default_item_label_width / (label_font_size * config.default_item_label_char_width)))))
 	line_height := label_font_size * config.default_item_label_line_height
 	label_height := f64(label_lines.len) * line_height
 	icon_y := op.y + math.max(0.0, (op.height - icon_size - label_height) / 2) + op.offset_y
@@ -144,7 +145,7 @@ fn write_item(mut out strings.Builder, op common.DrawOp) {
 	write_item_label(mut out, op, icon_y + icon_size + label_font_size, label_lines)
 }
 
-fn write_item_label(mut out strings.Builder, op common.DrawOp, label_y f64, lines []string) {
+fn write_item_label(mut out strings.Builder, op diagram.DrawOp, label_y f64, lines []string) {
 	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
 	line_height := label_font_size * config.default_item_label_line_height
 	label_x := op.x + op.width / 2
@@ -156,7 +157,7 @@ fn write_item_label(mut out strings.Builder, op common.DrawOp, label_y f64, line
 	out.write_string('</text>\n')
 }
 
-fn write_shape(mut out strings.Builder, op common.DrawOp) {
+fn write_shape(mut out strings.Builder, op diagram.DrawOp) {
 	match op.kind {
 		'ellipse' {
 			out.write_string('<ellipse cx="${number(op.x + op.width / 2)}" cy="${number(op.y +
@@ -172,48 +173,10 @@ fn write_shape(mut out strings.Builder, op common.DrawOp) {
 	}
 }
 
-fn shape_text_alignment(op common.DrawOp) (string, f64) {
+fn shape_text_alignment(op diagram.DrawOp) (string, f64) {
 	return match op.text_align {
 		'center' { ' text-anchor="middle"', op.x + op.width / 2 }
 		'end', 'right' { ' text-anchor="end"', op.x + op.width - 12 }
 		else { '', op.x + 12 }
-	}
-}
-
-fn wrap_item_label(label string, max_chars int) []string {
-	if label == '' {
-		return []
-	}
-	mut lines := []string{}
-	mut current := ''
-	for word in label.split(' ') {
-		if current != '' && current.len + word.len + 1 > max_chars {
-			lines << current
-			current = ''
-		}
-		if word.len > max_chars {
-			if current != '' {
-				lines << current
-				current = ''
-			}
-			append_word_chunks(word, max_chars, mut lines)
-		} else if current == '' {
-			current = word
-		} else {
-			current += ' ${word}'
-		}
-	}
-	if current != '' {
-		lines << current
-	}
-	return lines
-}
-
-fn append_word_chunks(word string, max_chars int, mut lines []string) {
-	mut offset := 0
-	for offset < word.len {
-		end := math.min(offset + max_chars, word.len)
-		lines << word[offset..end]
-		offset = end
 	}
 }

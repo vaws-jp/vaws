@@ -1,28 +1,28 @@
-module project
+module common
 
 import internal.config
 import os
 import internal.entity.response
 
-pub interface ProjectRepository {
+pub interface ProjectIndexRepository {
 	scan(root string) !response.ProjectIndex
 }
 
-struct PROJECT_REPOSITORY {
+struct PROJECT_INDEX_REPOSITORY {
 	config config.Configuration
 }
 
-pub fn init_project_repository(cfg config.Configuration) ProjectRepository {
-	return PROJECT_REPOSITORY{
+pub fn init_project_index_repository(cfg config.Configuration) ProjectIndexRepository {
+	return PROJECT_INDEX_REPOSITORY{
 		config: cfg
 	}
 }
 
-pub fn (rcvr PROJECT_REPOSITORY) scan(root string) !response.ProjectIndex {
+pub fn (rcvr PROJECT_INDEX_REPOSITORY) scan(root string) !response.ProjectIndex {
 	logger := rcvr.config.logger()
-	logger.debug('IRPIS0001', root)
+	logger.debug('IRCPIS0001', root)
 	if !os.is_dir(root) {
-		logger.warn('IRPIS0002', root)
+		logger.warn('IRCPIS0002', root)
 		return error('project directory does not exist: ${root}')
 	}
 	mut files := []string{}
@@ -33,7 +33,7 @@ pub fn (rcvr PROJECT_REPOSITORY) scan(root string) !response.ProjectIndex {
 		}
 	})
 	files.sort()
-	logger.debug('IRPIS0003', 'files=${files.len}')
+	logger.debug('IRCPIS0003', 'files=${files.len}')
 	return response.ProjectIndex{
 		root:  root
 		files: files

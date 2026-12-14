@@ -1,7 +1,7 @@
 module usecase
 
 import internal.config
-import internal.repository
+import internal.repository.svg as svg_repository
 import internal.usecase.v1.engine
 import internal.entity.request
 import internal.entity.response
@@ -14,11 +14,11 @@ pub interface DiffUsecase {
 struct DIFF_USECASE {
 	config config.Configuration
 	engine engine.Engine
-	svg    repository.SVGRenderer
+	svg    svg_repository.SVGRenderer
 }
 
 pub fn init_diff_usecase(cfg config.Configuration, diagram_engine engine.Engine,
-	svg repository.SVGRenderer) DiffUsecase {
+	svg svg_repository.SVGRenderer) DiffUsecase {
 	return DIFF_USECASE{
 		config: cfg
 		engine: diagram_engine

@@ -1,19 +1,19 @@
-module repository
+module pptx
 
 import internal.config
 import encoding.base64
 import encoding.xml
 import math
 import strings
-import internal.entity.model.common
-import internal.entity.model.pptx
+import internal.entity.model.common as diagram_model
+import internal.entity.model.pptx as pptx_model
 
 const pptx_slide_width_emu = u32(12192000)
 const pptx_slide_height_emu = u32(6858000)
 const pptx_fallback_png_base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII='
 
 pub interface PPTXRenderer {
-	render_pptx(plans []common.Plan) ![]u8
+	render_pptx(plans []diagram_model.Plan) ![]u8
 }
 
 struct PPTX_RENDERER {
@@ -26,21 +26,21 @@ pub fn init_pptx_renderer(cfg config.Configuration) PPTXRenderer {
 	}
 }
 
-pub fn (rcvr PPTX_RENDERER) render_pptx(plans []common.Plan) ![]u8 {
+pub fn (rcvr PPTX_RENDERER) render_pptx(plans []diagram_model.Plan) ![]u8 {
 	logger := rcvr.config.logger()
 	if plans.len == 0 {
-		logger.error('IRPRP0001', 'slide count is zero')
+		logger.error('IRPRRP0001', 'slide count is zero')
 		return error('PPTX presentation must contain at least one slide')
 	}
 	presentation := presentation_from_plans(plans)
 	package := build_pptx_package(presentation)!
-	logger.debug('IRPRP0002', 'slides=${plans.len} parts=${package.parts.len}')
+	logger.debug('IRPRRP0002', 'slides=${plans.len} parts=${package.parts.len}')
 	return zip_package(package)
 }
 
-fn build_pptx_package(presentation pptx.Presentation) !pptx.Package {
-	mut package := pptx.Package{
-		parts: []pptx.PackagePart{cap: 9 + presentation.slides.len * 4}
+fn build_pptx_package(presentation pptx_model.Presentation) !pptx_model.Package {
+	mut package := pptx_model.Package{
+		parts: []pptx_model.PackagePart{cap: 9 + presentation.slides.len * 4}
 	}
 	add_package_part(mut package, '[Content_Types].xml', content_types_xml(presentation.slides.len))
 	add_package_part(mut package, '_rels/.rels', root_relationships_xml())
@@ -76,15 +76,15 @@ fn build_pptx_package(presentation pptx.Presentation) !pptx.Package {
 	return package
 }
 
-fn add_package_part(mut package pptx.Package, path string, content string) {
-	package.parts << pptx.PackagePart{
+fn add_package_part(mut package pptx_model.Package, path string, content string) {
+	package.parts << pptx_model.PackagePart{
 		path:    path
 		content: content.bytes()
 	}
 }
 
-fn add_package_binary_part(mut package pptx.Package, path string, content []u8) {
-	package.parts << pptx.PackagePart{
+fn add_package_binary_part(mut package pptx_model.Package, path string, content []u8) {
+	package.parts << pptx_model.PackagePart{
 		path:    path
 		content: content
 	}
@@ -161,7 +161,7 @@ fn empty_shape_tree() string {
 	return '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
 }
 
-fn slide_xml(slide pptx.Slide) string {
+fn slide_xml(slide pptx_model.Slide) string {
 	mut out := strings.new_builder(4096)
 	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
 	out.write_string('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>')
@@ -181,7 +181,7 @@ fn slide_xml(slide pptx.Slide) string {
 	return out.str()
 }
 
-fn shape_xml(shape pptx.Shape, slide pptx.Slide, shape_id int) string {
+fn shape_xml(shape pptx_model.Shape, slide pptx_model.Slide, shape_id int) string {
 	mut out := strings.new_builder(512)
 	name := if shape.name != '' { shape.name } else { 'Shape ${shape_id}' }
 	escaped_name := xml.escape_text(name, xml.EscapeConfig{})
@@ -200,7 +200,7 @@ fn shape_xml(shape pptx.Shape, slide pptx.Slide, shape_id int) string {
 	return out.str()
 }
 
-fn picture_xml(shape pptx.Shape, slide pptx.Slide, shape_id int, picture_index int) string {
+fn picture_xml(shape pptx_model.Shape, slide pptx_model.Slide, shape_id int, picture_index int) string {
 	id := picture_index * 2
 	name := if shape.name != '' { shape.name } else { 'Diagram Icon ${picture_index}' }
 	escaped_name := xml.escape_text(name, xml.EscapeConfig{})
@@ -212,7 +212,7 @@ fn picture_xml(shape pptx.Shape, slide pptx.Slide, shape_id int, picture_index i
 	return out.str()
 }
 
-fn slide_relationships_xml(slide pptx.Slide, slide_number int) string {
+fn slide_relationships_xml(slide pptx_model.Slide, slide_number int) string {
 	mut out := strings.new_builder(512)
 	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">')
 	out.write_string('<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>')
@@ -230,7 +230,7 @@ fn slide_relationships_xml(slide pptx.Slide, slide_number int) string {
 	return out.str()
 }
 
-fn slide_scale(slide pptx.Slide) f64 {
+fn slide_scale(slide pptx_model.Slide) f64 {
 	if slide.width <= 0 || slide.height <= 0 {
 		return 1
 	}
@@ -239,27 +239,27 @@ fn slide_scale(slide pptx.Slide) f64 {
 	return math.min(width_scale, height_scale)
 }
 
-fn slide_offset_x(slide pptx.Slide) f64 {
+fn slide_offset_x(slide pptx_model.Slide) f64 {
 	return (f64(pptx_slide_width_emu) - slide.width * slide_scale(slide)) / 2
 }
 
-fn slide_offset_y(slide pptx.Slide) f64 {
+fn slide_offset_y(slide pptx_model.Slide) f64 {
 	return (f64(pptx_slide_height_emu) - slide.height * slide_scale(slide)) / 2
 }
 
-fn slide_x_emu(x f64, slide pptx.Slide) string {
+fn slide_x_emu(x f64, slide pptx_model.Slide) string {
 	return int(math.round(slide_offset_x(slide) + x * slide_scale(slide))).str()
 }
 
-fn slide_y_emu(y f64, slide pptx.Slide) string {
+fn slide_y_emu(y f64, slide pptx_model.Slide) string {
 	return int(math.round(slide_offset_y(slide) + y * slide_scale(slide))).str()
 }
 
-fn shape_extent_emu(extent f64, slide pptx.Slide) string {
+fn shape_extent_emu(extent f64, slide pptx_model.Slide) string {
 	return int(math.max(1.0, math.round(extent * slide_scale(slide)))).str()
 }
 
-fn shape_geometry_xml(shape pptx.Shape) string {
+fn shape_geometry_xml(shape pptx_model.Shape) string {
 	if shape.kind != 'path' {
 		geometry := match shape.kind {
 			'ellipse' { 'ellipse' }
@@ -303,7 +303,7 @@ fn drawingml_fill_xml(color string, opacity f64) string {
 	return '<a:solidFill><a:srgbClr val="${color_value(color)}"><a:alpha val="${alpha}"/></a:srgbClr></a:solidFill>'
 }
 
-fn drawingml_line_xml(shape pptx.Shape, slide pptx.Slide) string {
+fn drawingml_line_xml(shape pptx_model.Shape, slide pptx_model.Slide) string {
 	if shape.stroke == '' || shape.stroke.to_lower_ascii() in ['none', 'transparent'] {
 		return '<a:ln><a:noFill/></a:ln>'
 	}
@@ -321,7 +321,7 @@ fn drawingml_line_xml(shape pptx.Shape, slide pptx.Slide) string {
 	return out.str()
 }
 
-fn text_body_xml(shape pptx.Shape, slide pptx.Slide) string {
+fn text_body_xml(shape pptx_model.Shape, slide pptx_model.Slide) string {
 	mut out := strings.new_builder(512)
 	inset_left := int(math.round(shape.inset_left * slide_scale(slide)))
 	inset_right := int(math.round(shape.inset_right * slide_scale(slide)))
@@ -359,7 +359,7 @@ fn theme_xml() string {
 	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="vaws"><a:themeElements><a:clrScheme name="vaws"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="vaws"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="vaws"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:shade val="95000"/></a:schemeClr></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:shade val="90000"/></a:schemeClr></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:tint val="95000"/></a:schemeClr></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:tint val="90000"/></a:schemeClr></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>'
 }
 
-fn zip_package(package pptx.Package) []u8 {
+fn zip_package(package pptx_model.Package) []u8 {
 	mut out := []u8{}
 	mut local_offsets := []u32{cap: package.parts.len}
 	mut checksums := []u32{cap: package.parts.len}

@@ -2,7 +2,8 @@ module integration_tests
 
 import os
 import internal.config
-import internal.repository
+import internal.repository.pptx as pptx_repository
+import internal.repository.svg as svg_repository
 import internal.usecase
 import internal.usecase.v1.engine
 import internal.entity.request
@@ -15,7 +16,7 @@ fn test_upstream_v2_fixture_renders_with_shared_engine() {
 	}
 	cfg := config.load()
 	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg),
-		repository.init_svg_renderer(cfg), repository.init_pptx_renderer(cfg))
+		svg_repository.init_svg_renderer(cfg), pptx_repository.init_pptx_renderer(cfg))
 	rendered := renderer.render_svgs_from(request.RenderInput{
 		source:   source
 		theme:    'light'

@@ -60,7 +60,9 @@ known migration boundary rather than a completed Scene Graph pipeline.
 | `internal/entity/request` | Function inputs and short-lived operation contexts. Request types may use `ast` and `common`. |
 | `internal/entity/response` | Function outputs such as rendered SVGs, diagnostics, project indexes, and diff/Markdown results. |
 | `internal/usecase` | Coordinates parsing, validation, layout, rendering, Markdown embedding, and diff operations. |
-| `internal/repository` | SVG/PPTX output and asset lookup. |
+| `internal/repository/common` | Shared draw ordering/text layout helpers, icon catalog access, and project indexing. |
+| `internal/repository/svg` | SVG document serialization. |
+| `internal/repository/pptx` | PresentationML/OPC package generation with native DrawingML shapes. |
 
 Dependency direction is `ast → common`, `request → ast/common`, and
 `response → common` where required. `common` has no dependency on higher-level

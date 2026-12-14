@@ -1,43 +1,44 @@
-module repository
+module pptx
 
 import encoding.base64
 import internal.config
 import math
-import internal.entity.model.common
-import internal.entity.model.pptx
+import internal.entity.model.common as diagram_model
+import internal.entity.model.pptx as pptx_model
+import internal.repository.common as shared
 
 const pptx_svg_data_uri_prefix = 'data:image/svg+xml;base64,'
 
-fn presentation_from_plans(plans []common.Plan) pptx.Presentation {
-	mut slides := []pptx.Slide{cap: plans.len}
+fn presentation_from_plans(plans []diagram_model.Plan) pptx_model.Presentation {
+	mut slides := []pptx_model.Slide{cap: plans.len}
 	for plan in plans {
 		slides << slide_from_plan(plan)
 	}
-	return pptx.Presentation{
+	return pptx_model.Presentation{
 		slides: slides
 	}
 }
 
-fn slide_from_plan(plan common.Plan) pptx.Slide {
-	mut shapes := []pptx.Shape{}
+fn slide_from_plan(plan diagram_model.Plan) pptx_model.Slide {
+	mut shapes := []pptx_model.Shape{}
 	if plan.layers.len == 0 {
-		ops := ordered_draw_operations(plan.ops)
+		ops := shared.ordered_draw_operations(plan.ops)
 		append_visual_operations(mut shapes, ops, 1)
 		append_connection_labels(mut shapes, ops, 1)
 	} else {
-		for layer in ordered_draw_layers(plan.layers) {
+		for layer in shared.ordered_draw_layers(plan.layers) {
 			if !layer.visible {
 				continue
 			}
-			ops := ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
+			ops := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
 			append_visual_operations(mut shapes, ops, layer.opacity)
 			append_connection_labels(mut shapes, ops, layer.opacity)
 		}
-		unlayered := ordered_draw_operations(plan.ops.filter(it.layer_id == ''))
+		unlayered := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == ''))
 		append_visual_operations(mut shapes, unlayered, 1)
 		append_connection_labels(mut shapes, unlayered, 1)
 	}
-	return pptx.Slide{
+	return pptx_model.Slide{
 		frame_id:   plan.id
 		width:      plan.width
 		height:     plan.height
@@ -46,7 +47,7 @@ fn slide_from_plan(plan common.Plan) pptx.Slide {
 	}
 }
 
-fn append_visual_operations(mut shapes []pptx.Shape, ops []common.DrawOp, layer_opacity f64) {
+fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64) {
 	for original in ops {
 		if original.kind != 'group' {
 			continue
@@ -78,7 +79,7 @@ fn append_visual_operations(mut shapes []pptx.Shape, ops []common.DrawOp, layer_
 	}
 }
 
-fn append_group_frames(mut shapes []pptx.Shape, op common.DrawOp) {
+fn append_group_frames(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
 	if op.stack_step > 0 {
 		append_group_frame(mut shapes, op, op.x + op.stack_step * 2, op.y + op.stack_step * 2,
 			'group-frame-back-2')
@@ -88,8 +89,8 @@ fn append_group_frames(mut shapes []pptx.Shape, op common.DrawOp) {
 	append_group_frame(mut shapes, op, op.x, op.y, 'group-frame')
 }
 
-fn append_group_frame(mut shapes []pptx.Shape, op common.DrawOp, x f64, y f64, suffix string) {
-	shapes << pptx.Shape{
+fn append_group_frame(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, x f64, y f64, suffix string) {
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, suffix)
 		kind:         if op.radius > 0 { 'round_rect' } else { 'rect' }
 		x:            x
@@ -105,7 +106,7 @@ fn append_group_frame(mut shapes []pptx.Shape, op common.DrawOp, x f64, y f64, s
 	}
 }
 
-fn append_group_header(mut shapes []pptx.Shape, op common.DrawOp) {
+fn append_group_header(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
 	if op.label == '' {
 		return
 	}
@@ -121,7 +122,7 @@ fn append_group_header(mut shapes []pptx.Shape, op common.DrawOp) {
 	tag_tip := math.min(op.width - 2, tag_width + 14)
 	tag_top := op.y - tag_height / 2
 	tag_bottom := op.y + tag_height / 2
-	shapes << pptx.Shape{
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'group-label-tab')
 		kind:         'path'
 		x:            op.x - 2
@@ -129,11 +130,11 @@ fn append_group_header(mut shapes []pptx.Shape, op common.DrawOp) {
 		width:        math.max(1.0, tag_tip + 2)
 		height:       tag_height
 		points:       [
-			common.Point{ x: op.x - 2, y: tag_top },
-			common.Point{ x: op.x + tag_width, y: tag_top },
-			common.Point{ x: op.x + tag_tip, y: op.y },
-			common.Point{ x: op.x + tag_width, y: tag_bottom },
-			common.Point{ x: op.x - 2, y: tag_bottom },
+			diagram_model.Point{ x: op.x - 2, y: tag_top },
+			diagram_model.Point{ x: op.x + tag_width, y: tag_top },
+			diagram_model.Point{ x: op.x + tag_tip, y: op.y },
+			diagram_model.Point{ x: op.x + tag_width, y: tag_bottom },
+			diagram_model.Point{ x: op.x - 2, y: tag_bottom },
 		]
 		closed:       true
 		fill:         '#FFFFFF'
@@ -143,7 +144,7 @@ fn append_group_header(mut shapes []pptx.Shape, op common.DrawOp) {
 		opacity:      op.opacity
 	}
 	if icon_svg != '' {
-		shapes << pptx.Shape{
+		shapes << pptx_model.Shape{
 			name:      shape_name(op, 'group-icon')
 			kind:      'picture'
 			x:         op.x - 2
@@ -157,7 +158,7 @@ fn append_group_header(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 	label_x := if icon_svg != '' { op.x + 34 } else { op.x + 10 }
 	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
-	shapes << pptx.Shape{
+	shapes << pptx_model.Shape{
 		name:        shape_name(op, 'group-label')
 		kind:        'text'
 		x:           label_x
@@ -174,8 +175,8 @@ fn append_group_header(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_metadata_tag(mut shapes []pptx.Shape, op common.DrawOp) {
-	shapes << pptx.Shape{
+fn append_metadata_tag(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'metadata')
 		kind:         if op.radius > 0 { 'round_rect' } else { 'rect' }
 		x:            op.x
@@ -196,8 +197,8 @@ fn append_metadata_tag(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_anchor_debug_box(mut shapes []pptx.Shape, op common.DrawOp) {
-	shapes << pptx.Shape{
+fn append_anchor_debug_box(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'anchor-debug-bounds')
 		kind:         'rect'
 		x:            op.x
@@ -211,7 +212,7 @@ fn append_anchor_debug_box(mut shapes []pptx.Shape, op common.DrawOp) {
 		opacity:      op.opacity
 	}
 	if op.label != '' {
-		shapes << pptx.Shape{
+		shapes << pptx_model.Shape{
 			name:        shape_name(op, 'anchor-debug-label')
 			kind:        'text'
 			x:           op.x + 4
@@ -229,8 +230,8 @@ fn append_anchor_debug_box(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_anchor_debug_point(mut shapes []pptx.Shape, op common.DrawOp) {
-	shapes << pptx.Shape{
+fn append_anchor_debug_point(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'anchor-debug-point')
 		kind:         'ellipse'
 		x:            op.x - op.radius
@@ -245,8 +246,8 @@ fn append_anchor_debug_point(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_port(mut shapes []pptx.Shape, op common.DrawOp) {
-	shapes << pptx.Shape{
+fn append_port(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'port')
 		kind:         if op.radius > 0 { 'round_rect' } else { 'rect' }
 		x:            op.x
@@ -265,7 +266,7 @@ fn append_port(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_item(mut shapes []pptx.Shape, op common.DrawOp) {
+fn append_item(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
 	requested_icon_size := if op.icon_size > 0 {
 		op.icon_size
 	} else {
@@ -276,13 +277,13 @@ fn append_item(mut shapes []pptx.Shape, op common.DrawOp) {
 	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
 	max_chars := int(math.max(1.0, math.floor(config.default_item_label_width /
 		(label_font_size * config.default_item_label_char_width))))
-	label_lines := wrap_item_label(op.label, max_chars)
+	label_lines := shared.wrap_item_label(op.label, max_chars)
 	line_height := label_font_size * config.default_item_label_line_height
 	label_height := f64(label_lines.len) * line_height
 	icon_y := op.y + math.max(0.0, (op.height - icon_size - label_height) / 2) + op.offset_y
 	icon_svg := svg_from_data_uri(op.icon_data)
 	if icon_svg != '' {
-		shapes << pptx.Shape{
+		shapes << pptx_model.Shape{
 			name:      shape_name(op, 'service-icon')
 			kind:      'picture'
 			x:         icon_x
@@ -294,7 +295,7 @@ fn append_item(mut shapes []pptx.Shape, op common.DrawOp) {
 			alt_text:  op.label
 		}
 	} else {
-		shapes << pptx.Shape{
+		shapes << pptx_model.Shape{
 			name:         shape_name(op, 'service-icon-placeholder')
 			kind:         'ellipse'
 			x:            icon_x
@@ -310,7 +311,7 @@ fn append_item(mut shapes []pptx.Shape, op common.DrawOp) {
 	if label_lines.len == 0 {
 		return
 	}
-	shapes << pptx.Shape{
+	shapes << pptx_model.Shape{
 		name:        shape_name(op, 'service-label')
 		kind:        'text'
 		x:           op.x
@@ -328,7 +329,7 @@ fn append_item(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_basic_shape(mut shapes []pptx.Shape, op common.DrawOp) {
+fn append_basic_shape(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
 	shape_kind := if op.kind == 'ellipse' {
 		'ellipse'
 	} else if op.radius > 0 {
@@ -336,7 +337,7 @@ fn append_basic_shape(mut shapes []pptx.Shape, op common.DrawOp) {
 	} else {
 		'rect'
 	}
-	shapes << pptx.Shape{
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'shape')
 		kind:         shape_kind
 		x:            op.x
@@ -357,20 +358,20 @@ fn append_basic_shape(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_connection_line(mut shapes []pptx.Shape, op common.DrawOp) {
+fn append_connection_line(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
 	points := if op.points.len > 0 {
 		op.points
 	} else {
 		[
-			common.Point{ x: op.x, y: op.y },
-			common.Point{ x: op.x2, y: op.y2 },
+			diagram_model.Point{ x: op.x, y: op.y },
+			diagram_model.Point{ x: op.x2, y: op.y2 },
 		]
 	}
 	if points.len < 2 {
 		return
 	}
 	min_x, max_x, min_y, max_y := points_bounds(points)
-	shapes << pptx.Shape{
+	shapes << pptx_model.Shape{
 		name:         shape_name(op, 'connection')
 		kind:         'path'
 		x:            min_x
@@ -395,7 +396,7 @@ fn append_connection_line(mut shapes []pptx.Shape, op common.DrawOp) {
 	}
 }
 
-fn append_connection_labels(mut shapes []pptx.Shape, ops []common.DrawOp, layer_opacity f64) {
+fn append_connection_labels(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64) {
 	for original in ops {
 		if original.kind != 'line' || original.label == '' || !original.visible {
 			continue
@@ -404,13 +405,13 @@ fn append_connection_labels(mut shapes []pptx.Shape, ops []common.DrawOp, layer_
 		label_point := if op.points.len > 0 {
 			op.points[op.points.len / 2]
 		} else {
-			common.Point{
+			diagram_model.Point{
 				x: (op.x + op.x2) / 2
 				y: (op.y + op.y2) / 2
 			}
 		}
 		font_size := config.default_connection_label_font_size
-		shapes << pptx.Shape{
+		shapes << pptx_model.Shape{
 			name:        shape_name(op, 'connection-label')
 			kind:        'text'
 			x:           label_point.x + 4
@@ -429,13 +430,13 @@ fn append_connection_labels(mut shapes []pptx.Shape, ops []common.DrawOp, layer_
 	}
 }
 
-fn with_layer_opacity(op common.DrawOp, layer_opacity f64) common.DrawOp {
+fn with_layer_opacity(op diagram_model.DrawOp, layer_opacity f64) diagram_model.DrawOp {
 	mut result := op
 	result.opacity *= layer_opacity
 	return result
 }
 
-fn shape_name(op common.DrawOp, suffix string) string {
+fn shape_name(op diagram_model.DrawOp, suffix string) string {
 	prefix := if op.id != '' { op.id } else { op.kind }
 	return '${prefix}-${suffix}'
 }
@@ -450,7 +451,7 @@ fn svg_from_data_uri(data_uri string) string {
 	return decoded.bytestr()
 }
 
-fn points_bounds(points []common.Point) (f64, f64, f64, f64) {
+fn points_bounds(points []diagram_model.Point) (f64, f64, f64, f64) {
 	if points.len == 0 {
 		return 0, 1, 0, 1
 	}

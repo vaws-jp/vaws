@@ -1,11 +1,11 @@
 module internal_tests
 
 import internal.config
-import internal.repository
+import internal.repository.pptx as pptx_repository
 import internal.entity.model.common
 
 fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
-	renderer := repository.init_pptx_renderer(config.load())
+	renderer := pptx_repository.init_pptx_renderer(config.load())
 	plans := [
 		common.Plan{
 			id:         'overview'
@@ -97,7 +97,7 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 }
 
 fn test_pptx_renderer_rejects_empty_presentations() {
-	renderer := repository.init_pptx_renderer(config.load())
+	renderer := pptx_repository.init_pptx_renderer(config.load())
 	renderer.render_pptx([]common.Plan{}) or {
 		assert err.msg() == 'PPTX presentation must contain at least one slide'
 		return

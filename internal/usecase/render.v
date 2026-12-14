@@ -1,7 +1,8 @@
 module usecase
 
 import internal.config
-import internal.repository
+import internal.repository.pptx as pptx_repository
+import internal.repository.svg as svg_repository
 import internal.usecase.v1.engine
 import internal.entity.request
 import internal.entity.response
@@ -15,12 +16,12 @@ pub interface RenderUsecase {
 struct RENDER_USECASE {
 	config config.Configuration
 	engine engine.Engine
-	svg    repository.SVGRenderer
-	pptx   repository.PPTXRenderer
+	svg    svg_repository.SVGRenderer
+	pptx   pptx_repository.PPTXRenderer
 }
 
 pub fn init_render_usecase(cfg config.Configuration, diagram_engine engine.Engine,
-	svg repository.SVGRenderer, pptx_renderer repository.PPTXRenderer) RenderUsecase {
+	svg svg_repository.SVGRenderer, pptx_renderer pptx_repository.PPTXRenderer) RenderUsecase {
 	return RENDER_USECASE{
 		config: cfg
 		engine: diagram_engine

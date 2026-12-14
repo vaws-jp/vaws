@@ -3,7 +3,8 @@ module controller
 import os
 import internal.config
 import internal.usecase
-import internal.repository
+import internal.repository.pptx as pptx_repository
+import internal.repository.svg as svg_repository
 import internal.usecase.v1.engine
 import internal.entity.request
 
@@ -26,9 +27,9 @@ pub fn init_markdown_controller(cfg config.Configuration,
 
 pub fn init_default_markdown_controller(cfg config.Configuration) MarkdownController {
 	diagram_engine := engine.init_engine(cfg)
-	svg_renderer := repository.init_svg_renderer(cfg)
+	svg_renderer := svg_repository.init_svg_renderer(cfg)
 	render_usecase := usecase.init_render_usecase(cfg, diagram_engine, svg_renderer,
-		repository.init_pptx_renderer(cfg))
+		pptx_repository.init_pptx_renderer(cfg))
 	markdown_usecase := usecase.init_markdown_usecase(cfg, render_usecase)
 	return init_markdown_controller(cfg, markdown_usecase)
 }
