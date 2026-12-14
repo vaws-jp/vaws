@@ -30,7 +30,7 @@ flowchart TD
     LegacyOps --> SVG
     SVG --> SVGDocument["model.svg.Document"]
     SVGDocument --> SVGResponse["response.RenderedSVG"]
-    SVGDocument --> PPTXModel["model.pptx Presentation / Slides"]
+    Plan --> PPTXModel["model.pptx Presentation / native Shapes"]
     PPTXModel --> PPTX["PPTX Repository / OPC package"]
     PPTX --> PPTXResponse["response.RenderedPPTX"]
     SVGResponse --> Controller["Controller"]
@@ -55,7 +55,7 @@ known migration boundary rather than a completed Scene Graph pipeline.
 |---|---|
 | `internal/entity/model/common` | Reusable geometry, styles, identity/display, assets, and drawing-plan models. This package is independent of request/response and can be imported by every layer. |
 | `internal/entity/model/svg` | SVG document model returned by the SVG renderer. |
-| `internal/entity/model/pptx` | Presentation, slide, vector-image, and OPC package-part models for PPTX output. |
+| `internal/entity/model/pptx` | Presentation, slide, editable DrawingML shape, icon-picture, and OPC package-part models for PPTX output. |
 | `internal/entity/model/ast` | XML syntax nodes and the typed document/frame/layer/element/table/connection model. AST models may use `common`. |
 | `internal/entity/request` | Function inputs and short-lived operation contexts. Request types may use `ast` and `common`. |
 | `internal/entity/response` | Function outputs such as rendered SVGs, diagnostics, project indexes, and diff/Markdown results. |
@@ -70,8 +70,8 @@ types instead of treating every value as a generic entity.
 ## Current limits
 
 - `model.common.DrawOp` remains a generic structure with a string `kind`.
-- PPTX slides preserve SVG output as a vector picture; individual diagram
-  elements are not editable PowerPoint shapes.
+- PPTX uses editable DrawingML shapes for diagram geometry and text. AWS icon
+  artwork remains embedded SVG pictures.
 - The typed AST exists, but layout and connection routing still operate on
   syntax `Node` values.
 - A resolved Scene Graph and typed Drawing IR have not been implemented.

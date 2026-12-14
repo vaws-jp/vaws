@@ -271,10 +271,10 @@ signatures; their struct names do not duplicate `Request` or `Response`
 suffixes.
 
 Renderer-specific output models are grouped by format: `model/svg.Document`
-holds serialized SVG, while `model/pptx.Presentation` contains slide images and
-`model/pptx.Package` contains the OPC parts written into the `.pptx` ZIP
-container. PPTX slide images reference SVG documents produced from the same
-shared `model/common.Plan`.
+holds serialized SVG, while `model/pptx.Presentation` contains native slide
+shapes and `model/pptx.Package` contains the OPC parts written into the `.pptx`
+ZIP container. Native slide shapes are projected from the shared
+`model/common.Plan`; only AWS icon artwork is embedded as SVG pictures.
 
 `Plan.ops` is the current flat operation source of truth. Each operation carries
 `layer_id`; the SVG renderer groups operations by that ID and applies the

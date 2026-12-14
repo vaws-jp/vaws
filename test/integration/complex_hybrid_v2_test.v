@@ -44,5 +44,6 @@ fn test_upstream_v2_fixture_renders_with_shared_engine() {
 	assert pptx.content[0] == 0x50
 	assert pptx.content[1] == 0x4b
 	assert pptx.content.bytestr().contains('ppt/slides/slide1.xml')
-	assert pptx.content.bytestr().contains('ppt/media/diagram1.svg')
+	assert pptx.content.bytestr().contains('<p:sp>')
+	assert !pptx.content.bytestr().contains('ppt/media/diagram1.svg')
 }

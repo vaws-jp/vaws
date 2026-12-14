@@ -2,36 +2,79 @@ module internal_tests
 
 import internal.config
 import internal.repository
-import internal.entity.model.pptx
-import internal.entity.model.svg
+import internal.entity.model.common
 
-fn test_pptx_output_is_an_opc_package_with_one_slide_per_frame() {
+fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 	renderer := repository.init_pptx_renderer(config.load())
-	presentation := pptx.Presentation{
-		slides: [
-			pptx.Slide{
-				image: pptx.Image{
-					frame_id: 'overview'
-					document: svg.Document{
-						xml: '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'
-					}
-					width:    960
-					height:   540
-				}
-			},
-			pptx.Slide{
-				image: pptx.Image{
-					frame_id: 'detail'
-					document: svg.Document{
-						xml: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"/>'
-					}
-					width:    640
-					height:   480
-				}
-			},
-		]
-	}
-	content := renderer.render_pptx(presentation) or {
+	plans := [
+		common.Plan{
+			id:         'overview'
+			width:      960
+			height:     540
+			background: '#FFFFFF'
+			ops:        [
+				common.DrawOp{
+					kind:       'rect'
+					id:         'vpc'
+					label:      'VPC & services'
+					x:          20
+					y:          30
+					width:      200
+					height:     100
+					fill:       '#FFFFFF'
+					stroke:     '#475467'
+					text_color: '#101828'
+					text_align: 'center'
+					font_size:  14
+				},
+				common.DrawOp{
+					kind:      'line'
+					id:        'route'
+					points:    [
+						common.Point{ x: 220, y: 80 },
+						common.Point{ x: 320, y: 80 },
+						common.Point{ x: 320, y: 120 },
+					]
+					stroke:    '#344054'
+					arrowhead: true
+				},
+				common.DrawOp{
+					kind:      'item'
+					id:        'lambda'
+					label:     'Lambda'
+					x:         360
+					y:         40
+					width:     80
+					height:    100
+					icon_size: 32
+					icon_data: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxjaXJjbGUgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ii8+PC9zdmc+'
+				},
+			]
+		},
+		common.Plan{
+			id:         'detail'
+			width:      640
+			height:     480
+			background: '#F9FAFB'
+			ops:        [
+				common.DrawOp{
+					kind:       'ellipse'
+					id:         'database'
+					label:      'Database'
+					x:          80
+					y:          80
+					width:      160
+					height:     100
+					fill:       '#EFF8FF'
+					stroke:     '#1570EF'
+					text_color: '#101828'
+					text_align: 'center'
+					font_size:  14
+				},
+			]
+		},
+	]
+	content := renderer.render_pptx(plans) or {
 		assert false, err.msg()
 		return
 	}
@@ -39,23 +82,23 @@ fn test_pptx_output_is_an_opc_package_with_one_slide_per_frame() {
 	assert content[0] == 0x50
 	assert content[1] == 0x4b
 	archive_text := content.bytestr()
-	assert archive_text.contains('[Content_Types].xml')
-	assert archive_text.contains('ppt/presentation.xml')
 	assert archive_text.contains('ppt/slides/slide2.xml')
-	assert archive_text.contains('ppt/media/diagram1.svg')
-	assert archive_text.contains('ppt/media/diagram2.svg')
-	assert archive_text.contains('ppt/media/preview1.png')
-	assert archive_text.contains('ppt/media/preview2.png')
 	assert archive_text.contains('<p:sldId id="256" r:id="rId2"/>')
 	assert archive_text.contains('<p:sldId id="257" r:id="rId3"/>')
-	assert archive_text.contains('image/svg+xml')
-	assert archive_text.contains('overview')
-	assert archive_text.contains('detail')
+	assert archive_text.contains('name="vpc-shape"')
+	assert archive_text.contains('name="route-connection"')
+	assert archive_text.contains('<a:custGeom>')
+	assert archive_text.contains('<p:pic>')
+	assert archive_text.contains('ppt/media/icon1_1.svg')
+	assert archive_text.contains('ppt/media/preview1_1.png')
+	assert archive_text.contains('VPC &amp; services')
+	assert archive_text.contains('Database')
+	assert !archive_text.contains('ppt/media/diagram1.svg')
 }
 
 fn test_pptx_renderer_rejects_empty_presentations() {
 	renderer := repository.init_pptx_renderer(config.load())
-	renderer.render_pptx(pptx.Presentation{}) or {
+	renderer.render_pptx([]common.Plan{}) or {
 		assert err.msg() == 'PPTX presentation must contain at least one slide'
 		return
 	}

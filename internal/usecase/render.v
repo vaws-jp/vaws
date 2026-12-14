@@ -5,7 +5,6 @@ import internal.repository
 import internal.usecase.v1.engine
 import internal.entity.request
 import internal.entity.response
-import internal.entity.model.pptx
 
 pub interface RenderUsecase {
 	render_svgs_from(input request.RenderInput) ![]response.RenderedSVG
@@ -78,22 +77,9 @@ pub fn (rcvr RENDER_USECASE) render_pptx_from(input request.RenderInput) !respon
 		debug:          input.debug
 		debug_override: input.debug_override
 	})!
-	mut slides := []pptx.Slide{cap: plans.len}
-	for plan in plans {
-		slides << pptx.Slide{
-			image: pptx.Image{
-				frame_id: plan.id
-				document: rcvr.svg.render_svg(plan)!
-				width:    plan.width
-				height:   plan.height
-			}
-		}
-	}
-	logger.debug('IURPF0002', 'slides=${slides.len}')
+	logger.debug('IURPF0002', 'slides=${plans.len}')
 	return response.RenderedPPTX{
-		content: rcvr.pptx.render_pptx(pptx.Presentation{
-			slides: slides
-		})!
+		content: rcvr.pptx.render_pptx(plans)!
 	}
 }
 

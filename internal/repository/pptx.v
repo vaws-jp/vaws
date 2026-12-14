@@ -5,6 +5,7 @@ import encoding.base64
 import encoding.xml
 import math
 import strings
+import internal.entity.model.common
 import internal.entity.model.pptx
 
 const pptx_slide_width_emu = u32(12192000)
@@ -12,7 +13,7 @@ const pptx_slide_height_emu = u32(6858000)
 const pptx_fallback_png_base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII='
 
 pub interface PPTXRenderer {
-	render_pptx(presentation pptx.Presentation) ![]u8
+	render_pptx(plans []common.Plan) ![]u8
 }
 
 struct PPTX_RENDERER {
@@ -25,14 +26,15 @@ pub fn init_pptx_renderer(cfg config.Configuration) PPTXRenderer {
 	}
 }
 
-pub fn (rcvr PPTX_RENDERER) render_pptx(presentation pptx.Presentation) ![]u8 {
+pub fn (rcvr PPTX_RENDERER) render_pptx(plans []common.Plan) ![]u8 {
 	logger := rcvr.config.logger()
-	if presentation.slides.len == 0 {
+	if plans.len == 0 {
 		logger.error('IRPRP0001', 'slide count is zero')
 		return error('PPTX presentation must contain at least one slide')
 	}
+	presentation := presentation_from_plans(plans)
 	package := build_pptx_package(presentation)!
-	logger.debug('IRPRP0002', 'slides=${presentation.slides.len} parts=${package.parts.len}')
+	logger.debug('IRPRP0002', 'slides=${plans.len} parts=${package.parts.len}')
 	return zip_package(package)
 }
 
@@ -56,12 +58,20 @@ fn build_pptx_package(presentation pptx.Presentation) !pptx.Package {
 	for index, slide in presentation.slides {
 		slide_number := index + 1
 		add_package_part(mut package, 'ppt/slides/slide${slide_number}.xml',
-			slide_xml(slide, slide_number))
+			slide_xml(slide))
 		add_package_part(mut package, 'ppt/slides/_rels/slide${slide_number}.xml.rels',
-			slide_relationships_xml(slide_number))
-		add_package_binary_part(mut package, 'ppt/media/preview${slide_number}.png', fallback_png)
-		add_package_part(mut package, 'ppt/media/diagram${slide_number}.svg',
-			slide.image.document.xml)
+			slide_relationships_xml(slide, slide_number))
+		mut picture_index := 0
+		for shape in slide.shapes {
+			if shape.image_svg == '' {
+				continue
+			}
+			picture_index++
+			add_package_binary_part(mut package,
+				'ppt/media/preview${slide_number}_${picture_index}.png', fallback_png)
+			add_package_part(mut package,
+				'ppt/media/icon${slide_number}_${picture_index}.svg', shape.image_svg)
+		}
 	}
 	return package
 }
@@ -151,38 +161,198 @@ fn empty_shape_tree() string {
 	return '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
 }
 
-fn slide_xml(slide pptx.Slide, slide_number int) string {
-	cx, cy, x, y := slide_image_bounds(slide.image.width, slide.image.height)
-	escaped_frame := xml.escape_text(slide.image.frame_id, xml.EscapeConfig{})
-	mut out := strings.new_builder(1024)
+fn slide_xml(slide pptx.Slide) string {
+	mut out := strings.new_builder(4096)
 	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
-	out.write_string('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>')
+	out.write_string('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld>')
+	out.write_string('<p:bg><p:bgPr>${drawingml_fill_xml(slide.background, 1)}<a:effectLst/></p:bgPr></p:bg>')
+	out.write_string('<p:spTree>')
 	out.write_string(empty_shape_tree())
-	out.write_string('<p:pic><p:nvPicPr><p:cNvPr id="2" name="Diagram ${slide_number}" descr="${escaped_frame}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>')
-	out.write_string('<p:blipFill><a:blip r:embed="rId2"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>')
-	out.write_string('<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+	mut picture_index := 0
+	for index, shape in slide.shapes {
+		if shape.image_svg != '' {
+			picture_index++
+			out.write_string(picture_xml(shape, slide, index + 2, picture_index))
+		} else {
+			out.write_string(shape_xml(shape, slide, index + 2))
+		}
+	}
 	out.write_string('</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
 	return out.str()
 }
 
-fn slide_image_bounds(width f64, height f64) (u32, u32, u32, u32) {
-	if width <= 0 || height <= 0 {
-		return 0, 0, 0, 0
+fn shape_xml(shape pptx.Shape, slide pptx.Slide, shape_id int) string {
+	mut out := strings.new_builder(512)
+	name := if shape.name != '' { shape.name } else { 'Shape ${shape_id}' }
+	escaped_name := xml.escape_text(name, xml.EscapeConfig{})
+	escaped_alt := xml.escape_text(shape.alt_text, xml.EscapeConfig{})
+	description := if shape.alt_text != '' { ' descr="${escaped_alt}"' } else { '' }
+	out.write_string('<p:sp><p:nvSpPr><p:cNvPr id="${shape_id}" name="${escaped_name}"${description}/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>')
+	out.write_string('<p:spPr><a:xfrm><a:off x="${slide_x_emu(shape.x, slide)}" y="${slide_y_emu(shape.y, slide)}"/><a:ext cx="${shape_extent_emu(shape.width, slide)}" cy="${shape_extent_emu(shape.height, slide)}"/></a:xfrm>')
+	out.write_string(shape_geometry_xml(shape))
+	out.write_string(drawingml_fill_xml(shape.fill, shape.opacity))
+	out.write_string(drawingml_line_xml(shape, slide))
+	out.write_string('</p:spPr>')
+	if shape.text.len > 0 {
+		out.write_string(text_body_xml(shape, slide))
 	}
-	slide_ratio := f64(pptx_slide_width_emu) / f64(pptx_slide_height_emu)
-	image_ratio := width / height
-	if image_ratio > slide_ratio {
-		cx := pptx_slide_width_emu
-		cy := u32(math.round(f64(cx) / image_ratio))
-		return cx, cy, 0, (pptx_slide_height_emu - cy) / 2
-	}
-	cy := pptx_slide_height_emu
-	cx := u32(math.round(f64(cy) * image_ratio))
-	return cx, cy, (pptx_slide_width_emu - cx) / 2, 0
+	out.write_string('</p:sp>')
+	return out.str()
 }
 
-fn slide_relationships_xml(slide_number int) string {
-	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/preview${slide_number}.png"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/diagram${slide_number}.svg"/></Relationships>'
+fn picture_xml(shape pptx.Shape, slide pptx.Slide, shape_id int, picture_index int) string {
+	id := picture_index * 2
+	name := if shape.name != '' { shape.name } else { 'Diagram Icon ${picture_index}' }
+	escaped_name := xml.escape_text(name, xml.EscapeConfig{})
+	escaped_alt := xml.escape_text(shape.alt_text, xml.EscapeConfig{})
+	mut out := strings.new_builder(768)
+	out.write_string('<p:pic><p:nvPicPr><p:cNvPr id="${shape_id}" name="${escaped_name}" descr="${escaped_alt}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>')
+	out.write_string('<p:blipFill><a:blip r:embed="rId${id}"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId${id + 1}"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>')
+	out.write_string('<p:spPr><a:xfrm><a:off x="${slide_x_emu(shape.x, slide)}" y="${slide_y_emu(shape.y, slide)}"/><a:ext cx="${shape_extent_emu(shape.width, slide)}" cy="${shape_extent_emu(shape.height, slide)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+	return out.str()
+}
+
+fn slide_relationships_xml(slide pptx.Slide, slide_number int) string {
+	mut out := strings.new_builder(512)
+	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">')
+	out.write_string('<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>')
+	mut picture_index := 0
+	for shape in slide.shapes {
+		if shape.image_svg == '' {
+			continue
+		}
+		picture_index++
+		image_id := picture_index * 2
+		out.write_string('<Relationship Id="rId${image_id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/preview${slide_number}_${picture_index}.png"/>')
+		out.write_string('<Relationship Id="rId${image_id + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/icon${slide_number}_${picture_index}.svg"/>')
+	}
+	out.write_string('</Relationships>')
+	return out.str()
+}
+
+fn slide_scale(slide pptx.Slide) f64 {
+	if slide.width <= 0 || slide.height <= 0 {
+		return 1
+	}
+	width_scale := f64(pptx_slide_width_emu) / slide.width
+	height_scale := f64(pptx_slide_height_emu) / slide.height
+	return math.min(width_scale, height_scale)
+}
+
+fn slide_offset_x(slide pptx.Slide) f64 {
+	return (f64(pptx_slide_width_emu) - slide.width * slide_scale(slide)) / 2
+}
+
+fn slide_offset_y(slide pptx.Slide) f64 {
+	return (f64(pptx_slide_height_emu) - slide.height * slide_scale(slide)) / 2
+}
+
+fn slide_x_emu(x f64, slide pptx.Slide) string {
+	return int(math.round(slide_offset_x(slide) + x * slide_scale(slide))).str()
+}
+
+fn slide_y_emu(y f64, slide pptx.Slide) string {
+	return int(math.round(slide_offset_y(slide) + y * slide_scale(slide))).str()
+}
+
+fn shape_extent_emu(extent f64, slide pptx.Slide) string {
+	return int(math.max(1.0, math.round(extent * slide_scale(slide)))).str()
+}
+
+fn shape_geometry_xml(shape pptx.Shape) string {
+	if shape.kind != 'path' {
+		geometry := match shape.kind {
+			'ellipse' { 'ellipse' }
+			'round_rect' { 'roundRect' }
+			else { 'rect' }
+		}
+		return '<a:prstGeom prst="${geometry}"><a:avLst/></a:prstGeom>'
+	}
+	mut out := strings.new_builder(512)
+	out.write_string('<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="100000" b="100000"/><a:pathLst><a:path w="100000" h="100000" fill="${if shape.closed {
+		'norm'
+	} else {
+		'none'
+	}}">')
+	if shape.points.len > 0 {
+		min_x, max_x, min_y, max_y := points_bounds(shape.points)
+		width := math.max(0.001, max_x - min_x)
+		height := math.max(0.001, max_y - min_y)
+		for index, point in shape.points {
+			local_x := int(math.round((point.x - min_x) / width * 100000))
+			local_y := int(math.round((point.y - min_y) / height * 100000))
+			if index == 0 {
+				out.write_string('<a:moveTo><a:pt x="${local_x}" y="${local_y}"/></a:moveTo>')
+			} else {
+				out.write_string('<a:lnTo><a:pt x="${local_x}" y="${local_y}"/></a:lnTo>')
+			}
+		}
+		if shape.closed {
+			out.write_string('<a:close/>')
+		}
+	}
+	out.write_string('</a:path></a:pathLst></a:custGeom>')
+	return out.str()
+}
+
+fn drawingml_fill_xml(color string, opacity f64) string {
+	if color == '' || color.to_lower_ascii() in ['none', 'transparent'] {
+		return '<a:noFill/>'
+	}
+	alpha := int(math.round(math.max(0.0, math.min(1.0, opacity)) * 100000))
+	return '<a:solidFill><a:srgbClr val="${color_value(color)}"><a:alpha val="${alpha}"/></a:srgbClr></a:solidFill>'
+}
+
+fn drawingml_line_xml(shape pptx.Shape, slide pptx.Slide) string {
+	if shape.stroke == '' || shape.stroke.to_lower_ascii() in ['none', 'transparent'] {
+		return '<a:ln><a:noFill/></a:ln>'
+	}
+	stroke_width := if shape.stroke_width > 0 { shape.stroke_width } else { 1.0 }
+	width_emu := int(math.max(1.0, math.round(stroke_width * slide_scale(slide))))
+	mut out := strings.new_builder(256)
+	out.write_string('<a:ln w="${width_emu}">${drawingml_fill_xml(shape.stroke, shape.opacity)}')
+	if shape.dash != '' {
+		out.write_string('<a:prstDash val="${shape.dash}"/>')
+	}
+	if shape.arrowhead {
+		out.write_string('<a:tailEnd type="triangle" w="med" len="med"/>')
+	}
+	out.write_string('</a:ln>')
+	return out.str()
+}
+
+fn text_body_xml(shape pptx.Shape, slide pptx.Slide) string {
+	mut out := strings.new_builder(512)
+	inset_left := int(math.round(shape.inset_left * slide_scale(slide)))
+	inset_right := int(math.round(shape.inset_right * slide_scale(slide)))
+	anchor := if shape.text_top { 't' } else { 'ctr' }
+	font_size := int(math.max(1.0, math.round(shape.text_size * slide_scale(slide) / 127)))
+	align := match shape.text_align {
+		'center' { 'ctr' }
+		'end', 'right' { 'r' }
+		else { 'l' }
+	}
+	text_color := if shape.text_color == '' { '#101828' } else { shape.text_color }
+	out.write_string('<p:txBody><a:bodyPr wrap="square" lIns="${inset_left}" rIns="${inset_right}" tIns="0" bIns="0" anchor="${anchor}"/><a:lstStyle/>')
+	for line in shape.text {
+		out.write_string('<a:p><a:pPr algn="${align}"><a:buNone/></a:pPr><a:r><a:rPr lang="en-US" sz="${font_size}">${drawingml_fill_xml(text_color, shape.opacity)}<a:latin typeface="Arial"/></a:rPr><a:t xml:space="preserve">${xml.escape_text(line, xml.EscapeConfig{})}</a:t></a:r><a:endParaRPr lang="en-US" sz="${font_size}"/></a:p>')
+	}
+	out.write_string('</p:txBody>')
+	return out.str()
+}
+
+fn color_value(color string) string {
+	mut value := color.trim_space()
+	if value.starts_with('#') {
+		value = value[1..]
+	}
+	if value.len == 8 {
+		value = value[..6]
+	}
+	if value.len != 6 {
+		return '000000'
+	}
+	return value.to_upper_ascii()
 }
 
 fn theme_xml() string {

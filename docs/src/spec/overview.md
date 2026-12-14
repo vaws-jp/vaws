@@ -50,10 +50,9 @@ Important rules:
   SVG remains the default. PPTX exports one slide per identified frame;
   `--combine-frames` applies to SVG output only.
 - PPTX uses an OOXML PresentationML package (ECMA-376 / ISO/IEC 29500) and
-  embeds each rendered diagram as a vector SVG picture. The SVG picture uses the
-  Microsoft DrawingML SVG extension, so an SVG-capable viewer such as Office
-  2016 or later is required; older viewers may not display the diagram. The
-  slide picture is a single object, not a set of individually editable shapes.
+  represents diagram boxes, lines, and labels as editable DrawingML shapes.
+  AWS service and group icon artwork remains embedded SVG pictures, using the
+  Microsoft DrawingML SVG extension; older viewers may not display those icons.
 - Connections may be direct children of `<frame>` or a `<layer>`, or inside a
   corresponding `<connections>` wrapper.
 - AWS group tags, `<rectangle>`, and `<port>` require non-empty unique IDs so
