@@ -5,17 +5,22 @@ import math
 import internal.entity.model.common as diagram_model
 import internal.entity.model.pptx as pptx_model
 
-fn append_group_frames(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+fn append_group_frames(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, background string) {
 	if op.stack_step > 0 {
 		append_group_frame(mut shapes, op, op.x + op.stack_step * 2, op.y + op.stack_step * 2,
-			'group-frame-back-2')
+			'group-frame-back-2', background)
 		append_group_frame(mut shapes, op, op.x + op.stack_step, op.y + op.stack_step,
-			'group-frame-back-1')
+			'group-frame-back-1', background)
 	}
-	append_group_frame(mut shapes, op, op.x, op.y, 'group-frame')
+	append_group_frame(mut shapes, op, op.x, op.y, 'group-frame', background)
 }
 
-fn append_group_frame(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, x f64, y f64, suffix string) {
+fn append_group_frame(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, x f64, y f64,
+	suffix string, background string) {
+	mut fill := op.fill
+	if op.stack_step > 0 && fill.to_lower_ascii() in ['', 'none', 'transparent'] {
+		fill = background
+	}
 	shapes << pptx_model.Shape{
 		name:         shape_name(op, suffix)
 		kind:         if op.radius > 0 { 'round_rect' } else { 'rect' }
@@ -23,7 +28,7 @@ fn append_group_frame(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, x 
 		y:            y
 		width:        op.width
 		height:       op.height
-		fill:         op.fill
+		fill:         fill
 		stroke:       op.stroke
 		stroke_width: 1
 		dash:         if op.style == 'dashed' { 'dash' } else { '' }

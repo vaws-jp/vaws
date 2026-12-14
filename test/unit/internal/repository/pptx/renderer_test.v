@@ -50,15 +50,16 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 					icon_data: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxjaXJjbGUgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ii8+PC9zdmc+'
 				},
 				common.DrawOp{
-					kind:   'group'
-					id:     'availability-zone'
-					label:  'AZ'
-					x:      500
-					y:      160
-					width:  180
-					height: 220
-					fill:   '#F9FAFB'
-					stroke: '#98A2B3'
+					kind:       'group'
+					id:         'availability-zone'
+					label:      'AZ'
+					x:          500
+					y:          160
+					width:      180
+					height:     220
+					fill:       'none'
+					stroke:     '#98A2B3'
+					stack_step: 4
 				},
 			]
 		},
@@ -102,12 +103,23 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 	assert archive_text.count('<a:prstGeom prst="line">') == 2
 	assert archive_text.count('<a:tailEnd type="triangle"') == 1
 	assert archive_text.contains('<a:custGeom>')
+	assert archive_text.contains('availability-zone-group-frame-back-2')
+	assert archive_text.contains('<a:solidFill><a:srgbClr val="FFFFFF"')
 	assert archive_text.contains('<p:pic>')
 	assert archive_text.contains('ppt/media/icon1_1.svg')
 	assert archive_text.contains('ppt/media/preview1_1.png')
 	assert archive_text.contains('VPC &amp; services')
 	assert archive_text.contains('Database')
 	assert !archive_text.contains('ppt/media/diagram1.svg')
+	group_back_index := archive_text.index('name="availability-zone-group-frame-back-2"') or { -1 }
+	group_header_index := archive_text.index('name="availability-zone-group-label-tab"') or { -1 }
+	first_line_index := archive_text.index('name="route-connection-1"') or { -1 }
+	first_diagram_shape_index := archive_text.index('name="vpc-shape"') or { -1 }
+	assert group_back_index >= 0
+	assert group_header_index >= 0
+	assert group_back_index < group_header_index
+	assert group_header_index < first_line_index
+	assert first_line_index < first_diagram_shape_index
 }
 
 fn test_pptx_renderer_rejects_empty_presentations() {

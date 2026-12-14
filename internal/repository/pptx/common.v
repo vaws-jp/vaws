@@ -23,7 +23,7 @@ fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model
 	mut shapes := []pptx_model.Shape{}
 	if plan.layers.len == 0 {
 		ops := shared.ordered_draw_operations(plan.ops)
-		append_visual_operations(mut shapes, ops, 1, settings)
+		append_visual_operations(mut shapes, ops, 1, plan.background, settings)
 		append_connection_labels(mut shapes, ops, 1, settings)
 	} else {
 		for layer in shared.ordered_draw_layers(plan.layers) {
@@ -31,11 +31,11 @@ fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model
 				continue
 			}
 			ops := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
-			append_visual_operations(mut shapes, ops, layer.opacity, settings)
+			append_visual_operations(mut shapes, ops, layer.opacity, plan.background, settings)
 			append_connection_labels(mut shapes, ops, layer.opacity, settings)
 		}
 		unlayered := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == ''))
-		append_visual_operations(mut shapes, unlayered, 1, settings)
+		append_visual_operations(mut shapes, unlayered, 1, plan.background, settings)
 		append_connection_labels(mut shapes, unlayered, 1, settings)
 	}
 	return pptx_model.Slide{
@@ -48,13 +48,20 @@ fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model
 }
 
 fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64,
-	settings config.Settings) {
+	background string, settings config.Settings) {
 	for original in ops {
 		if original.kind != 'group' {
 			continue
 		}
 		op := with_layer_opacity(original, layer_opacity)
-		append_group_frames(mut shapes, op)
+		append_group_frames(mut shapes, op, background)
+	}
+	for original in ops {
+		if original.kind != 'group' {
+			continue
+		}
+		op := with_layer_opacity(original, layer_opacity)
+		append_group_header(mut shapes, op, settings)
 	}
 	for original in ops {
 		if original.kind != 'line' {
@@ -72,7 +79,6 @@ fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.D
 			'metadata_tag' { append_metadata_tag(mut shapes, op) }
 			'anchor_debug_box' { append_anchor_debug_box(mut shapes, op) }
 			'anchor_debug_point' { append_anchor_debug_point(mut shapes, op) }
-			'group' { append_group_header(mut shapes, op, settings) }
 			'port' { append_port(mut shapes, op) }
 			'item' { append_item(mut shapes, op, settings) }
 			else { append_basic_shape(mut shapes, op) }
