@@ -17,29 +17,33 @@ fn append_connection_line(mut shapes []pptx_model.Shape, op diagram_model.DrawOp
 	if points.len < 2 {
 		return
 	}
-	min_x, max_x, min_y, max_y := points_bounds(points)
-	shapes << pptx_model.Shape{
-		name:         shape_name(op, 'connection')
-		kind:         'path'
-		x:            min_x
-		y:            min_y
-		width:        math.max(0.001, max_x - min_x)
-		height:       math.max(0.001, max_y - min_y)
-		points:       points
-		fill:         'none'
-		stroke:       op.stroke
-		stroke_width: if op.stroke_width > 0 {
-			op.stroke_width
-		} else {
-			config.default_line_stroke_width
+	for index in 0 .. points.len - 1 {
+		start := points[index]
+		end := points[index + 1]
+		shapes << pptx_model.Shape{
+			name:         shape_name(op, 'connection-${index + 1}')
+			kind:         'line'
+			x:            math.min(start.x, end.x)
+			y:            math.min(start.y, end.y)
+			width:        math.abs(end.x - start.x)
+			height:       math.abs(end.y - start.y)
+			flip_h:       end.x < start.x
+			flip_v:       end.y < start.y
+			fill:         'none'
+			stroke:       op.stroke
+			stroke_width: if op.stroke_width > 0 {
+				op.stroke_width
+			} else {
+				config.default_line_stroke_width
+			}
+			dash:         match op.style {
+				'dashed' { 'dash' }
+				'dotted' { 'dot' }
+				else { '' }
+			}
+			arrowhead:    op.arrowhead && index == points.len - 2
+			opacity:      op.opacity
 		}
-		dash:         match op.style {
-			'dashed' { 'dash' }
-			'dotted' { 'dot' }
-			else { '' }
-		}
-		arrowhead:    op.arrowhead
-		opacity:      op.opacity
 	}
 }
 

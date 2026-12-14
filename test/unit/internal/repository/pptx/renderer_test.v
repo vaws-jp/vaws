@@ -49,6 +49,17 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 					icon_size: 32
 					icon_data: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxjaXJjbGUgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ii8+PC9zdmc+'
 				},
+				common.DrawOp{
+					kind:   'group'
+					id:     'availability-zone'
+					label:  'AZ'
+					x:      500
+					y:      160
+					width:  180
+					height: 220
+					fill:   '#F9FAFB'
+					stroke: '#98A2B3'
+				},
 			]
 		},
 		common.Plan{
@@ -86,7 +97,10 @@ fn test_pptx_output_contains_native_shapes_and_one_slide_per_frame() {
 	assert archive_text.contains('<p:sldId id="256" r:id="rId2"/>')
 	assert archive_text.contains('<p:sldId id="257" r:id="rId3"/>')
 	assert archive_text.contains('name="vpc-shape"')
-	assert archive_text.contains('name="route-connection"')
+	assert archive_text.contains('name="route-connection-1"')
+	assert archive_text.contains('name="route-connection-2"')
+	assert archive_text.count('<a:prstGeom prst="line">') == 2
+	assert archive_text.count('<a:tailEnd type="triangle"') == 1
 	assert archive_text.contains('<a:custGeom>')
 	assert archive_text.contains('<p:pic>')
 	assert archive_text.contains('ppt/media/icon1_1.svg')

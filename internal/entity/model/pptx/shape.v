@@ -12,6 +12,8 @@ pub:
 	height       f64
 	points       []common.Point
 	closed       bool
+	flip_h       bool
+	flip_v       bool
 	fill         string
 	stroke       string
 	stroke_width f64

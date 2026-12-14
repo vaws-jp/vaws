@@ -187,8 +187,13 @@ fn shape_xml(shape pptx_model.Shape, slide pptx_model.Slide, shape_id int) strin
 	escaped_name := xml.escape_text(name, xml.EscapeConfig{})
 	escaped_alt := xml.escape_text(shape.alt_text, xml.EscapeConfig{})
 	description := if shape.alt_text != '' { ' descr="${escaped_alt}"' } else { '' }
+	flip_attributes := if shape.kind == 'line' {
+		' flipH="${shape.flip_h}" flipV="${shape.flip_v}"'
+	} else {
+		''
+	}
 	out.write_string('<p:sp><p:nvSpPr><p:cNvPr id="${shape_id}" name="${escaped_name}"${description}/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>')
-	out.write_string('<p:spPr><a:xfrm><a:off x="${slide_x_emu(shape.x, slide)}" y="${slide_y_emu(shape.y, slide)}"/><a:ext cx="${shape_extent_emu(shape.width, slide)}" cy="${shape_extent_emu(shape.height, slide)}"/></a:xfrm>')
+	out.write_string('<p:spPr><a:xfrm${flip_attributes}><a:off x="${slide_x_emu(shape.x, slide)}" y="${slide_y_emu(shape.y, slide)}"/><a:ext cx="${shape_extent_emu(shape.width, slide)}" cy="${shape_extent_emu(shape.height, slide)}"/></a:xfrm>')
 	out.write_string(shape_geometry_xml(shape))
 	out.write_string(drawingml_fill_xml(shape.fill, shape.opacity))
 	out.write_string(drawingml_line_xml(shape, slide))
@@ -264,6 +269,7 @@ fn shape_geometry_xml(shape pptx_model.Shape) string {
 		geometry := match shape.kind {
 			'ellipse' { 'ellipse' }
 			'round_rect' { 'roundRect' }
+			'line' { 'line' }
 			else { 'rect' }
 		}
 		return '<a:prstGeom prst="${geometry}"><a:avLst/></a:prstGeom>'
