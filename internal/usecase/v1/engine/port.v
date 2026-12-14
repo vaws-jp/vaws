@@ -41,11 +41,12 @@ fn port_draw_op(ctx request.LayoutContext, side string, default_anchor f64) !com
 	port_id := required_port_id(port)!
 	port_title := port.attr('title')
 	anchor := if port.attr('anchor') != '' {
-		math.min(1.0, dimension(port.attr('anchor'), config.default_port_anchor, 'port anchor')!)
+		math.min(1.0, dimension(port.attr('anchor'), ctx.settings.default_port_anchor, 'port anchor',
+			ctx.settings)!)
 	} else {
 		default_anchor
 	}
-	box := port_bounds(ctx.bounds, port, side, anchor)!
+	box := port_bounds(ctx.bounds, port, side, anchor, ctx.settings)!
 	return common.DrawOp{
 		kind:       'port'
 		id:         port_id
@@ -61,7 +62,8 @@ fn port_draw_op(ctx request.LayoutContext, side string, default_anchor f64) !com
 			'#475467'
 		})
 		text_color: if ctx.theme == 'dark' { '#F2F4F7' } else { '#101828' }
-		font_size:  dimension(port.attr('font-size'), config.default_port_font_size, 'port font size')!
+		font_size:  dimension(port.attr('font-size'), ctx.settings.default_port_font_size,
+			'port font size', ctx.settings)!
 		radius:     0
 	}
 }
@@ -74,29 +76,30 @@ fn required_port_id(port ast.Node) !string {
 	return port_id
 }
 
-fn port_dimensions(port ast.Node) !(f64, f64) {
-	port_size := dimension(port.attr('size'), config.default_port_size, 'port size')!
+fn port_dimensions(port ast.Node, settings config.Settings) !(f64, f64) {
+	port_size := dimension(port.attr('size'), settings.default_port_size, 'port size', settings)!
 	port_title := port.attr('title')
 	default_port_width := if port_title != '' {
 		if port.attr('side') in ['left', 'right'] {
-			config.default_labeled_port_width_horizontal
+			settings.default_labeled_port_width_horizontal
 		} else {
-			config.default_labeled_port_width_vertical
+			settings.default_labeled_port_width_vertical
 		}
 	} else {
 		port_size
 	}
-	port_width := dimension(port.attr('width'), default_port_width, 'port width')!
+	port_width := dimension(port.attr('width'), default_port_width, 'port width', settings)!
 	port_height := dimension(port.attr('height'), if port_title != '' {
-		config.default_labeled_port_height
+		settings.default_labeled_port_height
 	} else {
 		port_size
-	}, 'port height')!
+	}, 'port height', settings)!
 	return port_width, port_height
 }
 
-fn port_bounds(parent common.Bounds, port ast.Node, side string, anchor f64) !common.Bounds {
-	port_width, port_height := port_dimensions(port)!
+fn port_bounds(parent common.Bounds, port ast.Node, side string, anchor f64,
+	settings config.Settings) !common.Bounds {
+	port_width, port_height := port_dimensions(port, settings)!
 	anchor_point := port_anchor_point(parent, side, anchor)!
 	port_x := match side {
 		'left' { parent.x }

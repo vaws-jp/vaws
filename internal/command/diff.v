@@ -8,13 +8,14 @@ import internal.entity.request
 
 fn execute_diff(cmd cli.Command, cfg config.Configuration) ! {
 	logger := cfg.logger()
+	settings := cfg.settings()
 	logger.info('ICDED0001', cmd.args.join(' '))
 	mut parser := init_flag_parser(cmd.args, 'vaws diff', 'Render added and removed diagram elements.',
 		'<before.xml> <after.xml> [-o output-prefix] [--theme light|dark]')
 	parser.limit_free_args_to_exactly(2)!
-	output := parser.string('output', `o`, config.default_diff_output_prefix, 'Output file prefix.',
+	output := parser.string('output', `o`, settings.default_diff_output_prefix, 'Output file prefix.',
 		flag.FlagConfig{})
-	theme := parser.string('theme', 0, config.default_theme_name, 'Color theme.', flag.FlagConfig{})
+	theme := parser.string('theme', 0, settings.default_theme_name, 'Color theme.', flag.FlagConfig{})
 	args := parser.finalize() or {
 		return error('usage: vaws diff <before.xml> <after.xml> [options]; ${err.msg()}')
 	}

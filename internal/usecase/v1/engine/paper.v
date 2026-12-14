@@ -6,11 +6,11 @@ import internal.entity.model.ast
 const millimeters_per_inch = 25.4
 const svg_pixels_per_inch = 96.0
 
-fn frame_canvas_defaults(frame ast.Node) !(f64, f64) {
+fn frame_canvas_defaults(frame ast.Node, settings config.Settings) !(f64, f64) {
 	paper_size := frame.attr('paper-size').trim_space()
 	orientation := frame.attr('orientation').trim_space().to_lower()
 	if paper_size == '' && orientation == '' {
-		return config.default_frame_width, config.default_frame_height
+		return settings.default_frame_width, settings.default_frame_height
 	}
 
 	resolved_paper_size := if paper_size == '' { 'a4' } else { paper_size.to_lower() }

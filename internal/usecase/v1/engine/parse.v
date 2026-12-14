@@ -5,7 +5,8 @@ import internal.global
 import internal.config
 import internal.entity.model.ast
 
-fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast.ParsedDocument {
+fn parse_document_with_logger(source string, logger global.LoggerInterface,
+	settings config.Settings) !ast.ParsedDocument {
 	logger.debug('IUVEPPDWL0001', 'bytes=${source.len}')
 	parsed := xml.XMLDocument.from_string(source) or {
 		logger.error('IUVEPPDWL0002', err.msg())
@@ -21,7 +22,7 @@ fn parse_document_with_logger(source string, logger global.LoggerInterface) !ast
 	logger.debug('IUVEPPDWL0004', 'root=${root.tag}')
 	return ast.ParsedDocument{
 		syntax:   root
-		semantic: analyze_document(root)!
+		semantic: analyze_document(root, settings)!
 	}
 }
 

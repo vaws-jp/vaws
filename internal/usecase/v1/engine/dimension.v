@@ -4,24 +4,24 @@ import internal.config
 import strconv
 import math
 
-fn dimension(value string, fallback f64, label string) !f64 {
+fn dimension(value string, fallback f64, label string, settings config.Settings) !f64 {
 	if value == '' {
 		return fallback
 	}
 	parsed := strconv.atof64(value) or { return error('${label} must be a number') }
-	if !(parsed >= 0) || parsed > config.max_dimension {
-		return error('${label} must be between 0 and ${config.max_dimension}')
+	if !(parsed >= 0) || parsed > settings.max_dimension {
+		return error('${label} must be between 0 and ${settings.max_dimension}')
 	}
 	return parsed
 }
 
-fn signed_dimension(value string, label string) !f64 {
+fn signed_dimension(value string, label string, settings config.Settings) !f64 {
 	if value == '' {
 		return 0
 	}
 	parsed := strconv.atof64(value) or { return error('${label} must be a number') }
-	if math.abs(parsed) > config.max_dimension {
-		return error('${label} must be between -${config.max_dimension} and ${config.max_dimension}')
+	if math.abs(parsed) > settings.max_dimension {
+		return error('${label} must be between -${settings.max_dimension} and ${settings.max_dimension}')
 	}
 	return parsed
 }

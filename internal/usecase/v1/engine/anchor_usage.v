@@ -1,8 +1,7 @@
 module engine
 
 import internal.entity.model.common
-
-const default_connection_anchor_points_per_side = 5
+import internal.config
 
 fn allocate_connection_anchor_points(
 	endpoint_id string,
@@ -15,11 +14,13 @@ fn allocate_connection_anchor_points(
 	pin_preferred bool,
 	count int,
 	reserved_points []int,
+	settings config.Settings,
 	mut used_points map[string][]int
 ) ![]string {
 	side_filter := if fixed_side { side } else { '' }
 	preferred := point_on_bounds(box, side, preferred_position)!
-	preferred_index := connection_anchor_index(side, preferred_position, points_per_side)
+	preferred_index := connection_anchor_index(side, preferred_position, points_per_side,
+		settings)
 	mut candidates := []int{}
 	for index in 0 .. points_per_side * 4 {
 		if side_filter != '' && connection_anchor_side(index, points_per_side) != side_filter {
@@ -58,7 +59,8 @@ fn allocate_connection_anchor_points(
 			if candidate in selected {
 				continue
 			}
-			candidate_point := connection_anchor_point(box, candidate, points_per_side)!
+			candidate_point := connection_anchor_point(box, candidate, points_per_side,
+				settings)!
 			delta_x := candidate_point.x - preferred.x
 			delta_y := candidate_point.y - preferred.y
 			distance := delta_x * delta_x + delta_y * delta_y
@@ -89,7 +91,8 @@ fn connection_anchor_side(index int, points_per_side int) string {
 	}
 }
 
-fn connection_anchor_index(side string, position f64, points_per_side int) int {
+fn connection_anchor_index(side string, position f64, points_per_side int,
+	settings config.Settings) int {
 	mut side_index := 0
 	for name in ['top', 'right', 'bottom', 'left'] {
 		if name == side {
@@ -100,7 +103,7 @@ fn connection_anchor_index(side string, position f64, points_per_side int) int {
 	mut nearest_slot := 0
 	mut nearest_distance := 2.0
 	for slot in 0 .. points_per_side {
-		candidate := connection_anchor_slot_position(slot, points_per_side)
+		candidate := connection_anchor_slot_position(slot, points_per_side, settings)
 		distance := if position >= candidate {
 			position - candidate
 		} else {
@@ -115,16 +118,18 @@ fn connection_anchor_index(side string, position f64, points_per_side int) int {
 	return side_index * points_per_side + nearest_slot
 }
 
-fn connection_anchor_slot_position(slot int, points_per_side int) f64 {
-	if points_per_side == default_connection_anchor_points_per_side {
-		return anchor_position('${slot + 1}') or { 0.5 }
+fn connection_anchor_slot_position(slot int, points_per_side int, settings config.Settings) f64 {
+	if points_per_side == settings.default_connection_anchor_points_per_side {
+		return anchor_position('${slot + 1}', settings.default_connection_anchor_points_per_side) or { 0.5 }
 	}
 	return f64(slot + 1) / f64(points_per_side + 1)
 }
 
-fn connection_anchor_point(box common.Bounds, index int, points_per_side int) !common.Point {
+fn connection_anchor_point(box common.Bounds, index int, points_per_side int,
+	settings config.Settings) !common.Point {
 	side := connection_anchor_side(index, points_per_side)
-	position := connection_anchor_slot_position(index % points_per_side, points_per_side)
+	position := connection_anchor_slot_position(index % points_per_side, points_per_side,
+		settings)
 	return point_on_bounds(box, side, position)
 }
 

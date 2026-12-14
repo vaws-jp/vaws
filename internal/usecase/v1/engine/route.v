@@ -7,13 +7,13 @@ import internal.entity.model.common
 
 fn orthogonal_route_points(mut input request.RouteContext) []common.Point {
 	logger := config.load().logger()
-	if input.grid <= 0 || input.grid > config.max_route_grid_size {
+	if input.grid <= 0 || input.grid > input.settings.max_route_grid_size {
 		logger.debug('IUVERORP0001', 'invalid grid=${input.grid}')
 		return simple_route_points(input.source, input.target)
 	}
-	input.obstacles = route_obstacles(input.ops, input.source_id, input.target_id)
+	input.obstacles = route_obstacles(input.ops, input.source_id, input.target_id, input.settings)
 	simple := simple_route_points(input.source, input.target)
-	if route_is_clear(simple, input.obstacles) {
+	if route_is_clear(simple, input.obstacles, input.settings) {
 		logger.debug('IUVERORP0002', 'clearance check passed')
 		return simple
 	}
@@ -25,7 +25,7 @@ fn orthogonal_route_points(mut input request.RouteContext) []common.Point {
 	return route_points_from_cells(input)
 }
 
-fn route_obstacles(ops []common.DrawOp, src string, dst string) []common.Bounds {
+fn route_obstacles(ops []common.DrawOp, src string, dst string, settings config.Settings) []common.Bounds {
 	mut obstacles := []common.Bounds{}
 	for op in ops {
 		if op.id == src || op.id == dst || op.endpoint_alias in [src, dst] {
@@ -42,11 +42,11 @@ fn route_obstacles(ops []common.DrawOp, src string, dst string) []common.Bounds 
 			requested_icon_size := if op.icon_size > 0 {
 				op.icon_size
 			} else {
-				config.default_item_size
+				settings.default_item_size
 			}
 			maximum_icon_size := math.min(op.width, op.height * 0.6)
 			icon_size := math.min(requested_icon_size, maximum_icon_size)
-			label_height := if op.label != '' { config.default_route_label_height } else { 0.0 }
+			label_height := if op.label != '' { settings.default_route_label_height } else { 0.0 }
 			obstacles << common.Bounds{
 				x:      op.x + (op.width - icon_size) / 2 + op.offset_x
 				y:      op.y + math.max(0.0, (op.height - icon_size - label_height) / 2) +
@@ -63,7 +63,7 @@ fn find_route_cells(mut input request.RouteContext) []int {
 	input.columns = int(math.ceil(input.frame_bounds.width / input.grid)) + 1
 	input.rows = int(math.ceil(input.frame_bounds.height / input.grid)) + 1
 	node_count := input.columns * input.rows
-	if node_count <= 0 || node_count > config.max_route_nodes {
+	if node_count <= 0 || node_count > input.settings.max_route_nodes {
 		return []
 	}
 	input.blocked = []bool{len: node_count}

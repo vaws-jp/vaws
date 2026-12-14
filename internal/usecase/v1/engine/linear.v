@@ -8,8 +8,8 @@ import internal.entity.model.common
 
 fn layout_children(children []ast.Node, ctx request.LayoutContext, mut plan common.Plan) ! {
 	logger := config.load().logger()
-	if ctx.depth > config.max_diagram_nesting_depth {
-		return error('diagram nesting exceeds ${config.max_diagram_nesting_depth} levels')
+	if ctx.depth > ctx.settings.max_diagram_nesting_depth {
+		return error('diagram nesting exceeds ${ctx.settings.max_diagram_nesting_depth} levels')
 	}
 	visible := visible_layout_children(children)
 	if visible.len == 0 {
@@ -70,7 +70,7 @@ fn layout_linear_children(children []ast.Node, ctx request.LayoutContext, mut pl
 			cursor_x += child_width + gap_size
 		} else {
 			next_header_overhang := if index + 1 < children.len {
-				layout_top_overhang(children[index + 1], ctx.catalog)!
+				layout_top_overhang(children[index + 1], ctx.catalog, ctx.settings)!
 			} else {
 				0.0
 			}
@@ -87,7 +87,7 @@ fn measure_layout_children(children []ast.Node, ctx request.LayoutContext) !([]f
 	mut weights := []f64{}
 	for index, child in children {
 		if !is_horizontal && index > 0 {
-			fixed_total += layout_top_overhang(child, ctx.catalog)!
+			fixed_total += layout_top_overhang(child, ctx.catalog, ctx.settings)!
 		}
 		measure := if is_horizontal { child.attr('width') } else { child.attr('height') }
 		if measure == '' {
@@ -100,21 +100,22 @@ fn measure_layout_children(children []ast.Node, ctx request.LayoutContext) !([]f
 			} else {
 				child.attr('span')
 			}
-			weight := dimension(weight_text, config.default_child_weight, 'child weight')!
+			weight := dimension(weight_text, ctx.settings.default_child_weight, 'child weight',
+				ctx.settings)!
 			if weight <= 0 {
 				return error('child weight must be greater than zero')
 			}
 			weights << weight
 			flexible_weight_total += weight
 		} else {
-			fixed_total += dimension(measure, 0, 'child size')!
+			fixed_total += dimension(measure, 0, 'child size', ctx.settings)!
 			weights << 0
 		}
 	}
 	return weights, fixed_total, flexible_weight_total
 }
 
-fn group_header_overhang(node ast.Node, catalog common.AssetCatalog) f64 {
+fn group_header_overhang(node ast.Node, catalog common.AssetCatalog, settings config.Settings) f64 {
 	if !is_container_node(node) || node.tag in ['container', 'row', 'col'] {
 		return 0
 	}
@@ -129,13 +130,13 @@ fn group_header_overhang(node ast.Node, catalog common.AssetCatalog) f64 {
 		false
 	}
 	if node.attr('title') != '' || has_catalog_icon || has_service_icon {
-		return config.default_item_size / 2
+		return settings.default_item_size / 2
 	}
 	return 0
 }
 
-fn layout_top_overhang(node ast.Node, catalog common.AssetCatalog) !f64 {
-	own_overhang := group_header_overhang(node, catalog)
+fn layout_top_overhang(node ast.Node, catalog common.AssetCatalog, settings config.Settings) !f64 {
+	own_overhang := group_header_overhang(node, catalog, settings)
 	if own_overhang > 0 || !is_container_node(node) {
 		return own_overhang
 	}
@@ -146,20 +147,20 @@ fn layout_top_overhang(node ast.Node, catalog common.AssetCatalog) !f64 {
 	mut children_overhang := 0.0
 	if container_layout(node) in ['horizontal', 'row'] {
 		for child in children {
-			children_overhang = math.max(children_overhang, layout_top_overhang(child,
-				catalog)!)
+			children_overhang = math.max(children_overhang, layout_top_overhang(child, catalog,
+				settings)!)
 		}
 	} else {
-		children_overhang = layout_top_overhang(children[0], catalog)!
+		children_overhang = layout_top_overhang(children[0], catalog, settings)!
 	}
-	return math.max(0.0, children_overhang - container_padding(node)!)
+	return math.max(0.0, children_overhang - container_padding(node, settings)!)
 }
 
 fn layout_child_dimensions(child ast.Node, size f64, ctx request.LayoutContext) !(f64, f64) {
 	is_horizontal := ctx.layout == 'horizontal' || ctx.layout == 'row'
 	requested_main_size := if is_horizontal { child.attr('width') } else { child.attr('height') }
 	main_size := if requested_main_size != '' {
-		dimension(requested_main_size, 0, 'child size')!
+		dimension(requested_main_size, 0, 'child size', ctx.settings)!
 	} else {
 		size
 	}
@@ -168,7 +169,7 @@ fn layout_child_dimensions(child ast.Node, size f64, ctx request.LayoutContext) 
 	} else {
 		requested := child.attr('width')
 		if requested != '' {
-			dimension(requested, 0, 'child width')!
+			dimension(requested, 0, 'child width', ctx.settings)!
 		} else {
 			ctx.bounds.width
 		}
@@ -176,7 +177,7 @@ fn layout_child_dimensions(child ast.Node, size f64, ctx request.LayoutContext) 
 	child_height := if is_horizontal {
 		requested := child.attr('height')
 		if requested != '' {
-			dimension(requested, 0, 'child height')!
+			dimension(requested, 0, 'child height', ctx.settings)!
 		} else {
 			ctx.bounds.height
 		}

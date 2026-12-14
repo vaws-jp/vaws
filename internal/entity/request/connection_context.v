@@ -2,6 +2,7 @@ module request
 
 import internal.entity.model.ast
 import internal.entity.model.common
+import internal.config
 
 pub struct ConnectionContext {
 pub mut:
@@ -15,6 +16,7 @@ pub mut:
 	target         common.Point
 	points         []common.Point
 	theme          string
+	settings       config.Settings
 	connections    []ast.Node
 	centers        map[string]common.Point
 	bounds         map[string]common.Bounds

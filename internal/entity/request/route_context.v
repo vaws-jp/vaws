@@ -1,6 +1,7 @@
 module request
 
 import internal.entity.model.common
+import internal.config
 
 pub struct RouteContext {
 pub:
@@ -11,6 +12,7 @@ pub:
 	target_id    string
 	frame_bounds common.Bounds
 	grid         f64
+	settings     config.Settings
 pub mut:
 	obstacles []common.Bounds
 	columns   int

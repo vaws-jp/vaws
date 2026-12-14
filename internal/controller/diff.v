@@ -31,6 +31,7 @@ pub fn init_default_diff_controller(cfg config.Configuration) DiffController {
 
 pub fn (rcvr DIFF_CONTROLLER) diff_files(input request.DiffInput) ![]string {
 	logger := rcvr.config.logger()
+	settings := rcvr.config.settings()
 	logger.debug('ICDDF0001', 'before=${input.before_path} after=${input.after_path}')
 	before := os.read_file(input.before_path)!
 	after := os.read_file(input.after_path)!
@@ -43,7 +44,7 @@ pub fn (rcvr DIFF_CONTROLLER) diff_files(input request.DiffInput) ![]string {
 	})!
 	mut prefix := input.output_prefix.trim_space()
 	if prefix == '' {
-		prefix = config.default_diff_output_prefix
+		prefix = settings.default_diff_output_prefix
 		logger.debug('ICDDF0002', 'using default output prefix=${prefix}')
 	}
 	if prefix.to_lower_ascii().ends_with('.svg') {

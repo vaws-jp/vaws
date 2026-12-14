@@ -24,7 +24,7 @@ pub fn init_engine(cfg config.Configuration) Engine {
 }
 
 pub fn (rcvr V1_ENGINE) parse_document(source string) !ast.ParsedDocument {
-	return parse_document_with_logger(source, rcvr.config.logger())
+	return parse_document_with_logger(source, rcvr.config.logger(), rcvr.config.settings())
 }
 
 pub fn (rcvr V1_ENGINE) build_plans(document ast.ParsedDocument, theme string) ![]common.Plan {
@@ -39,5 +39,5 @@ pub fn (rcvr V1_ENGINE) build_plans_from(input request.RenderInput) ![]common.Pl
 }
 
 pub fn (rcvr V1_ENGINE) combine_plans(plans []common.Plan) !common.Plan {
-	return combine_plans_with_logger(plans, rcvr.config.logger())
+	return combine_plans_with_logger(plans, rcvr.config.logger(), rcvr.config.settings())
 }

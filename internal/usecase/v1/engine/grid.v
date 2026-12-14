@@ -1,6 +1,5 @@
 module engine
 
-import internal.config
 import math
 import internal.entity.request
 import internal.entity.model.common
@@ -66,7 +65,7 @@ fn route_cells_from_previous(goal int, previous []int) []int {
 }
 
 fn mark_route_obstacle(mut route_grid request.RouteContext, obstacle common.Bounds) {
-	clearance := config.default_route_clearance
+	clearance := route_grid.settings.default_route_clearance
 	min_x := clamp_grid(int(math.floor(math.max(0.0, (obstacle.x - clearance) / route_grid.grid))),
 		route_grid.columns - 1)
 	max_x := clamp_grid(int(math.floor(math.min(f64(route_grid.columns - 1), (obstacle.x +

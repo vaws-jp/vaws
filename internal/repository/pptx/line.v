@@ -5,7 +5,8 @@ import math
 import internal.entity.model.common as diagram_model
 import internal.entity.model.pptx as pptx_model
 
-fn append_connection_line(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+fn append_connection_line(mut shapes []pptx_model.Shape, op diagram_model.DrawOp,
+	settings config.Settings) {
 	points := if op.points.len > 0 {
 		op.points
 	} else {
@@ -34,7 +35,7 @@ fn append_connection_line(mut shapes []pptx_model.Shape, op diagram_model.DrawOp
 			stroke_width: if op.stroke_width > 0 {
 				op.stroke_width
 			} else {
-				config.default_line_stroke_width
+				settings.default_line_stroke_width
 			}
 			dash:         match op.style {
 				'dashed' { 'dash' }
@@ -47,7 +48,8 @@ fn append_connection_line(mut shapes []pptx_model.Shape, op diagram_model.DrawOp
 	}
 }
 
-fn append_connection_labels(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64) {
+fn append_connection_labels(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64,
+	settings config.Settings) {
 	for original in ops {
 		if original.kind != 'line' || original.label == '' || !original.visible {
 			continue
@@ -61,7 +63,7 @@ fn append_connection_labels(mut shapes []pptx_model.Shape, ops []diagram_model.D
 				y: (op.y + op.y2) / 2
 			}
 		}
-		font_size := config.default_connection_label_font_size
+		font_size := settings.default_connection_label_font_size
 		shapes << pptx_model.Shape{
 			name:        shape_name(op, 'connection-label')
 			kind:        'text'

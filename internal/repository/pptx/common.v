@@ -1,6 +1,7 @@
 module pptx
 
 import encoding.base64
+import internal.config
 import math
 import internal.entity.model.common as diagram_model
 import internal.entity.model.pptx as pptx_model
@@ -8,34 +9,34 @@ import internal.repository.common as shared
 
 const pptx_svg_data_uri_prefix = 'data:image/svg+xml;base64,'
 
-fn presentation_from_plans(plans []diagram_model.Plan) pptx_model.Presentation {
+fn presentation_from_plans(plans []diagram_model.Plan, settings config.Settings) pptx_model.Presentation {
 	mut slides := []pptx_model.Slide{cap: plans.len}
 	for plan in plans {
-		slides << slide_from_plan(plan)
+		slides << slide_from_plan(plan, settings)
 	}
 	return pptx_model.Presentation{
 		slides: slides
 	}
 }
 
-fn slide_from_plan(plan diagram_model.Plan) pptx_model.Slide {
+fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model.Slide {
 	mut shapes := []pptx_model.Shape{}
 	if plan.layers.len == 0 {
 		ops := shared.ordered_draw_operations(plan.ops)
-		append_visual_operations(mut shapes, ops, 1)
-		append_connection_labels(mut shapes, ops, 1)
+		append_visual_operations(mut shapes, ops, 1, settings)
+		append_connection_labels(mut shapes, ops, 1, settings)
 	} else {
 		for layer in shared.ordered_draw_layers(plan.layers) {
 			if !layer.visible {
 				continue
 			}
 			ops := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == layer.id))
-			append_visual_operations(mut shapes, ops, layer.opacity)
-			append_connection_labels(mut shapes, ops, layer.opacity)
+			append_visual_operations(mut shapes, ops, layer.opacity, settings)
+			append_connection_labels(mut shapes, ops, layer.opacity, settings)
 		}
 		unlayered := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == ''))
-		append_visual_operations(mut shapes, unlayered, 1)
-		append_connection_labels(mut shapes, unlayered, 1)
+		append_visual_operations(mut shapes, unlayered, 1, settings)
+		append_connection_labels(mut shapes, unlayered, 1, settings)
 	}
 	return pptx_model.Slide{
 		frame_id:   plan.id
@@ -46,7 +47,8 @@ fn slide_from_plan(plan diagram_model.Plan) pptx_model.Slide {
 	}
 }
 
-fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64) {
+fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.DrawOp, layer_opacity f64,
+	settings config.Settings) {
 	for original in ops {
 		if original.kind != 'group' {
 			continue
@@ -59,7 +61,7 @@ fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.D
 			continue
 		}
 		op := with_layer_opacity(original, layer_opacity)
-		append_connection_line(mut shapes, op)
+		append_connection_line(mut shapes, op, settings)
 	}
 	for original in ops {
 		if original.kind == 'line' || !original.visible {
@@ -70,9 +72,9 @@ fn append_visual_operations(mut shapes []pptx_model.Shape, ops []diagram_model.D
 			'metadata_tag' { append_metadata_tag(mut shapes, op) }
 			'anchor_debug_box' { append_anchor_debug_box(mut shapes, op) }
 			'anchor_debug_point' { append_anchor_debug_point(mut shapes, op) }
-			'group' { append_group_header(mut shapes, op) }
+			'group' { append_group_header(mut shapes, op, settings) }
 			'port' { append_port(mut shapes, op) }
-			'item' { append_item(mut shapes, op) }
+			'item' { append_item(mut shapes, op, settings) }
 			else { append_basic_shape(mut shapes, op) }
 		}
 	}

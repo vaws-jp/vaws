@@ -32,16 +32,16 @@ fn append_group_frame(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, x 
 	}
 }
 
-fn append_group_header(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
+fn append_group_header(mut shapes []pptx_model.Shape, op diagram_model.DrawOp, settings config.Settings) {
 	if op.label == '' {
 		return
 	}
-	tag_height := config.default_item_size
+	tag_height := settings.default_item_size
 	icon_svg := svg_from_data_uri(op.icon_data)
 	icon_space := if icon_svg != '' {
-		config.default_group_icon_label_space
+		settings.default_group_icon_label_space
 	} else {
-		config.default_group_label_space
+		settings.default_group_label_space
 	}
 	tag_width := math.max(1.0, math.min(op.width - 16, math.max(80.0, f64(op.label.len) * 7 +
 		icon_space + 12)))
@@ -83,7 +83,7 @@ fn append_group_header(mut shapes []pptx_model.Shape, op diagram_model.DrawOp) {
 		}
 	}
 	label_x := if icon_svg != '' { op.x + 34 } else { op.x + 10 }
-	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
+	label_font_size := if op.font_size > 0 { op.font_size } else { settings.default_svg_font_size }
 	shapes << pptx_model.Shape{
 		name:        shape_name(op, 'group-label')
 		kind:        'text'

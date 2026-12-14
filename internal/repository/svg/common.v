@@ -1,10 +1,11 @@
 module svg
 
 import encoding.xml
+import internal.config
 import strings
 import internal.entity.model.common as diagram
 
-fn write_visual_operations(mut out strings.Builder, ops []diagram.DrawOp) {
+fn write_visual_operations(mut out strings.Builder, ops []diagram.DrawOp, settings config.Settings) {
 	// Paint group backgrounds before connectors so opaque stacks cannot hide routes.
 	for op in ops {
 		if op.kind != 'group' || !op.visible {
@@ -18,29 +19,29 @@ fn write_visual_operations(mut out strings.Builder, ops []diagram.DrawOp) {
 			out.write_string('</g>\n')
 		}
 	}
-	write_connection_lines(mut out, ops)
+	write_connection_lines(mut out, ops, settings)
 	for op in ops {
 		if op.kind == 'line' || !op.visible {
 			continue
 		}
 		if op.opacity == 1 {
-			write_visual_operation(mut out, op)
+			write_visual_operation(mut out, op, settings)
 			continue
 		}
 		mut content := strings.new_builder(256)
-		write_visual_operation(mut content, op)
+		write_visual_operation(mut content, op, settings)
 		out.write_string('<g opacity="${number(op.opacity)}">\n${content.str()}</g>\n')
 	}
 }
 
-fn write_visual_operation(mut out strings.Builder, op diagram.DrawOp) {
+fn write_visual_operation(mut out strings.Builder, op diagram.DrawOp, settings config.Settings) {
 	match op.kind {
 		'metadata_tag' { write_metadata_tag(mut out, op) }
 		'anchor_debug_box' { write_anchor_debug_box(mut out, op) }
 		'anchor_debug_point' { write_anchor_debug_point(mut out, op) }
-		'group' { write_group(mut out, op) }
+		'group' { write_group(mut out, op, settings) }
 		'port' { write_port(mut out, op) }
-		'item' { write_item(mut out, op) }
+		'item' { write_item(mut out, op, settings) }
 		else { write_shape(mut out, op) }
 	}
 }

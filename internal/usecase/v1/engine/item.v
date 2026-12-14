@@ -25,11 +25,11 @@ fn layout_item_node(node ast.Node, context request.LayoutContext, mut plan commo
 		y:              context.bounds.y
 		width:          context.bounds.width
 		height:         context.bounds.height
-		offset_x:       signed_dimension(node.attr('dx'), 'item dx')!
-		offset_y:       signed_dimension(node.attr('dy'), 'item dy')!
+		offset_x:       signed_dimension(node.attr('dx'), 'item dx', context.settings)!
+		offset_y:       signed_dimension(node.attr('dy'), 'item dy', context.settings)!
 		icon_size:      context.item_size
-		font_size:      dimension(node.attr('font-size'), config.default_item_font_size,
-			'item font size')!
+		font_size:      dimension(node.attr('font-size'), context.settings.default_item_font_size,
+			'item font size', context.settings)!
 		text_color:     if context.theme == 'dark' { '#F2F4F7' } else { '#101828' }
 	}
 }
@@ -64,11 +64,12 @@ fn layout_item_grid(children []ast.Node, ctx request.LayoutContext, mut plan com
 	context := ctx
 	single_column := context.single_column
 	logger := config.load().logger()
-	if context.depth > config.max_diagram_nesting_depth {
-		return error('diagram nesting exceeds ${config.max_diagram_nesting_depth} levels')
+	if context.depth > context.settings.max_diagram_nesting_depth {
+		return error('diagram nesting exceeds ${context.settings.max_diagram_nesting_depth} levels')
 	}
 	logger.debug('IUVEILIG0001', 'items=${children.len} single_column=${single_column} width=${context.bounds.width}')
-	minimum_cell_width := math.max(config.default_item_grid_minimum_cell_width, context.item_size * config.default_item_grid_minimum_cell_scale)
+	minimum_cell_width := math.max(context.settings.default_item_grid_minimum_cell_width,
+		context.item_size * context.settings.default_item_grid_minimum_cell_scale)
 	columns := if single_column {
 		1
 	} else {
@@ -76,9 +77,10 @@ fn layout_item_grid(children []ast.Node, ctx request.LayoutContext, mut plan com
 	}
 	rows := (children.len + columns - 1) / columns
 	desired_row_height := if single_column {
-		context.item_size + config.default_item_grid_single_row_extra_height
+		context.item_size + context.settings.default_item_grid_single_row_extra_height
 	} else {
-		math.max(config.default_item_grid_minimum_row_height, context.item_size * config.default_item_grid_row_height_scale)
+		math.max(context.settings.default_item_grid_minimum_row_height,
+			context.item_size * context.settings.default_item_grid_row_height_scale)
 	}
 	row_height := if rows > 0 && context.bounds.height > 0 {
 		math.min(desired_row_height, context.bounds.height / f64(rows))

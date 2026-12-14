@@ -33,16 +33,17 @@ pub fn init_default_render_controller(cfg config.Configuration) RenderController
 
 pub fn (rcvr RENDER_CONTROLLER) render_file(input request.RenderInput) ![]string {
 	logger := rcvr.config.logger()
+	settings := rcvr.config.settings()
 	output_format := if input.output_format == '' {
-		config.default_output_format
+		settings.default_output_format
 	} else {
 		input.output_format
 	}
 	logger.debug('ICRRF0001', 'input=${input.input_path} theme=${input.theme} format=${output_format}')
-	if output_format !in [config.default_output_format, config.pptx_output_format] {
+	if output_format !in [settings.default_output_format, settings.pptx_output_format] {
 		return error('unsupported output format: ${output_format}')
 	}
-	if output_format == config.pptx_output_format {
+	if output_format == settings.pptx_output_format {
 		if input.combine_frames {
 			return error('--combine-frames is only supported with --format svg')
 		}

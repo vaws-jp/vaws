@@ -1,6 +1,5 @@
 module engine
 
-import internal.config
 import internal.entity.request
 import internal.entity.model.ast
 import internal.entity.model.common
@@ -22,9 +21,10 @@ fn shape_draw_op(node ast.Node, context request.LayoutContext) !common.DrawOp {
 		fill:       safe_color(node.attr('fill'), 'none')
 		stroke:     shape_stroke(node, context.theme)
 		text_color: shape_text_color(node, context.theme)
-		font_size:  dimension(node.attr('font-size'), config.default_shape_font_size,
-			'font size')!
-		radius:     dimension(node.attr('radius'), config.default_shape_radius, 'corner radius')!
+		font_size:  dimension(node.attr('font-size'), context.settings.default_shape_font_size,
+			'font size', context.settings)!
+		radius:     dimension(node.attr('radius'), context.settings.default_shape_radius,
+			'corner radius', context.settings)!
 	}
 }
 

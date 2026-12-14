@@ -11,21 +11,22 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 		return
 	}
 	logger := cfg.logger()
+	settings := cfg.settings()
 	logger.info('ICRER0001', cmd.args.join(' '))
 	mut parser := init_flag_parser(cmd.args, 'vaws render', 'Render an XML diagram to SVG or PPTX.',
 		'<input.xml> [--format svg|pptx] [-o output] [--theme light|dark] [--combine-frames] [--debug|--no-debug]')
 	parser.limit_free_args_to_exactly(1)!
-	format := parser.string('format', 0, config.default_output_format, 'Output format.',
+	format := parser.string('format', 0, settings.default_output_format, 'Output format.',
 		flag.FlagConfig{})
 	normalized_format := format.to_lower_ascii()
-	output_default := if normalized_format == config.pptx_output_format {
-		config.default_render_pptx_output_path
+	output_default := if normalized_format == settings.pptx_output_format {
+		settings.default_render_pptx_output_path
 	} else {
-		config.default_render_output_path
+		settings.default_render_output_path
 	}
 	output := parser.string('output', `o`, output_default, 'Output path.',
 		flag.FlagConfig{})
-	theme := parser.string('theme', 0, config.default_theme_name, 'Color theme.', flag.FlagConfig{})
+	theme := parser.string('theme', 0, settings.default_theme_name, 'Color theme.', flag.FlagConfig{})
 	combine_frames := parser.bool('combine-frames', 0, false, 'Combine frames into one SVG.',
 		flag.FlagConfig{})
 	debug := parser.bool('debug', 0, false, 'Show connection point debug overlays.',
@@ -38,10 +39,10 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	args := parser.finalize() or {
 		return error('usage: vaws render <input.xml> [options]; ${err.msg()}')
 	}
-	if normalized_format !in [config.default_output_format, config.pptx_output_format] {
+	if normalized_format !in [settings.default_output_format, settings.pptx_output_format] {
 		return error('format ${normalized_format} is not supported; use --format svg or --format pptx')
 	}
-	if normalized_format == config.pptx_output_format && combine_frames {
+	if normalized_format == settings.pptx_output_format && combine_frames {
 		return error('--combine-frames is only supported with --format svg')
 	}
 	paths := controller.init_default_render_controller(cfg).render_file(request.RenderInput{
@@ -67,13 +68,14 @@ fn execute_render_markdown(cmd cli.Command, cfg config.Configuration) ! {
 		return
 	}
 	logger := cfg.logger()
+	settings := cfg.settings()
 	logger.info('ICRERM0001', cmd.args.join(' '))
 	mut parser := init_flag_parser(cmd.args, 'vaws render markdown', 'Render fenced XML diagrams in Markdown.',
 		'<input.md> [-o output.md] [--theme light|dark]')
 	parser.limit_free_args_to_exactly(1)!
-	output := parser.string('output', `o`, config.default_markdown_output_path, 'Output Markdown path.',
+	output := parser.string('output', `o`, settings.default_markdown_output_path, 'Output Markdown path.',
 		flag.FlagConfig{})
-	theme := parser.string('theme', 0, config.default_theme_name, 'Color theme.', flag.FlagConfig{})
+	theme := parser.string('theme', 0, settings.default_theme_name, 'Color theme.', flag.FlagConfig{})
 	args := parser.finalize() or {
 		return error('usage: vaws render markdown <input.md> [options]; ${err.msg()}')
 	}

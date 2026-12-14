@@ -32,7 +32,7 @@ pub fn (rcvr PPTX_RENDERER) render_pptx(plans []diagram_model.Plan) ![]u8 {
 		logger.error('IRPRRP0001', 'slide count is zero')
 		return error('PPTX presentation must contain at least one slide')
 	}
-	presentation := presentation_from_plans(plans)
+	presentation := presentation_from_plans(plans, rcvr.config.settings())
 	package := build_pptx_package(presentation)!
 	logger.debug('IRPRRP0002', 'slides=${plans.len} parts=${package.parts.len}')
 	return zip_package(package)

@@ -5,10 +5,11 @@ import internal.entity.request
 import internal.entity.model.ast
 import internal.entity.model.common
 
-fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
+fn layout_connections(frame ast.Node, settings config.Settings, mut plan common.Plan) ! {
 	logger := config.load().logger()
 	mut context := request.ConnectionContext{
 		theme:          plan.theme
+		settings:       settings
 		centers:        map[string]common.Point{}
 		bounds:         map[string]common.Bounds{}
 		ports:          map[string]bool{}
@@ -28,7 +29,7 @@ fn layout_connections(frame ast.Node, mut plan common.Plan) ! {
 		first_op := plan.ops.len
 		if connection.tag == 'line' {
 			logger.debug('IUVECLC0001', connection.attr('id'))
-			append_direct_line(connection, mut plan)!
+			append_direct_line(connection, context.settings, mut plan)!
 		} else {
 			connection_index++
 			logger.debug('IUVECLC0002', '${connection.attr('src')} -> ${connection.attr('dst')}')
@@ -85,12 +86,12 @@ fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext)
 				width:  op.width
 				height: op.height
 			}
-			context.anchor_counts[op.id] = default_connection_anchor_points_per_side
+			context.anchor_counts[op.id] = context.settings.default_connection_anchor_points_per_side
 			if op.endpoint_alias != '' {
 				context.centers[op.endpoint_alias] = center
 				context.bounds[op.endpoint_alias] = context.bounds[op.id]
 				context.endpoint_ids[op.endpoint_alias] = op.id
-				context.anchor_counts[op.endpoint_alias] = default_connection_anchor_points_per_side
+				context.anchor_counts[op.endpoint_alias] = context.settings.default_connection_anchor_points_per_side
 			}
 		} else if op.kind == 'port' {
 			context.centers[op.id] = common.Point{
@@ -106,12 +107,12 @@ fn index_plan_endpoints(plan common.Plan, mut context request.ConnectionContext)
 fn index_anchor_objects(node ast.Node, mut context request.ConnectionContext) ! {
 	if node.tag == 'anchor' {
 		id := node.attr('id')
-		x := signed_dimension(node.attr('x'), 'anchor x')!
-		y := signed_dimension(node.attr('y'), 'anchor y')!
-		width := dimension(node.attr('width'), 0, 'anchor width')!
-		height := dimension(node.attr('height'), 0, 'anchor height')!
+		x := signed_dimension(node.attr('x'), 'anchor x', context.settings)!
+		y := signed_dimension(node.attr('y'), 'anchor y', context.settings)!
+		width := dimension(node.attr('width'), 0, 'anchor width', context.settings)!
+		height := dimension(node.attr('height'), 0, 'anchor height', context.settings)!
 		points_per_side := dimension_int(node.attr('points-per-side'),
-			default_connection_anchor_points_per_side, 'anchor points-per-side')!
+			context.settings.default_connection_anchor_points_per_side, 'anchor points-per-side')!
 		context.centers[id] = common.Point{
 			x: x + width / 2
 			y: y + height / 2
@@ -148,7 +149,7 @@ fn append_anchor_debug_operations(
 	endpoint_ids.sort()
 	for id in endpoint_ids {
 		points_per_side := context.anchor_counts[id] or {
-			default_connection_anchor_points_per_side
+			context.settings.default_connection_anchor_points_per_side
 		}
 		used := used_anchor_points[id] or { []int{} }
 		if id in context.ports {
@@ -173,7 +174,7 @@ fn append_anchor_debug_operations(
 			}
 		}
 		for index in 0 .. points_per_side * 4 {
-			point := connection_anchor_point(box, index, points_per_side)!
+			point := connection_anchor_point(box, index, points_per_side, context.settings)!
 			append_anchor_debug_point(mut plan, '${id} ${connection_anchor_reference(index, points_per_side)}', point, index in used)
 		}
 	}
@@ -193,14 +194,14 @@ fn append_anchor_debug_point(mut plan common.Plan, label string, point common.Po
 	}
 }
 
-fn append_direct_line(connection ast.Node, mut plan common.Plan) ! {
+fn append_direct_line(connection ast.Node, settings config.Settings, mut plan common.Plan) ! {
 	logger := config.load().logger()
-	x1 := dimension(connection.attr('x1'), dimension(connection.attr('x'), 0, 'line x')!,
-		'line x1')!
-	y1 := dimension(connection.attr('y1'), dimension(connection.attr('y'), 0, 'line y')!,
-		'line y1')!
-	x2 := dimension(connection.attr('x2'), 0, 'line x2')!
-	y2 := dimension(connection.attr('y2'), 0, 'line y2')!
+	x1 := dimension(connection.attr('x1'), dimension(connection.attr('x'), 0, 'line x',
+		settings)!, 'line x1', settings)!
+	y1 := dimension(connection.attr('y1'), dimension(connection.attr('y'), 0, 'line y',
+		settings)!, 'line y1', settings)!
+	x2 := dimension(connection.attr('x2'), 0, 'line x2', settings)!
+	y2 := dimension(connection.attr('y2'), 0, 'line y2', settings)!
 	style := connection.attr('stroke-style')
 	if style != '' && style !in ['solid', 'dashed', 'dotted'] {
 		logger.warn('IUVECADL0001', 'stroke-style=${style}')
@@ -225,8 +226,8 @@ fn append_direct_line(connection ast.Node, mut plan common.Plan) ! {
 		stroke:       safe_color(connection.attr('color'), '#475467')
 		style:        if style != '' { style } else { 'solid' }
 		arrowhead:    connection.attr('kind') == 'traffic'
-		stroke_width: dimension(connection.attr('stroke-width'), config.default_line_stroke_width,
-			'line stroke width')!
+		stroke_width: dimension(connection.attr('stroke-width'), settings.default_line_stroke_width,
+			'line stroke width', settings)!
 	}
 }
 
@@ -299,10 +300,11 @@ fn connection_endpoint_anchors(
 	side_text := context.connection.attr(side_attr)
 	anchor_text := context.connection.attr(anchor_attr)
 	points_per_side := context.anchor_counts[id] or {
-		default_connection_anchor_points_per_side
+		context.settings.default_connection_anchor_points_per_side
 	}
 	side := resolve_connection_side(box, side_text, anchor_text, other)!
-	position := connection_anchor_position_for_count(anchor_text, points_per_side)!
+	position := connection_anchor_position_for_count(anchor_text, points_per_side,
+		context.settings)!
 	fixed_side := (side_text != '' && side_text != 'auto') || anchor_text.contains('-')
 	pin_preferred := anchor_text != ''
 	anchor_slot := if anchor_text.contains('-') {
@@ -314,7 +316,8 @@ fn connection_endpoint_anchors(
 	}
 	return allocate_connection_anchor_points(point_owner, box, points_per_side, side, position,
 		anchor_slot, fixed_side, pin_preferred, count,
-		reserved_anchor_points[point_owner] or { []int{} }, mut used_anchor_points)
+		reserved_anchor_points[point_owner] or { []int{} }, context.settings,
+		mut used_anchor_points)
 }
 
 fn reserve_explicit_anchor_points(
@@ -358,11 +361,11 @@ fn reserve_explicit_anchor_points(
 			}
 			side_attr := if is_source { 'src-side' } else { 'dst-side' }
 			side := resolve_connection_side(box, connection.attr(side_attr), anchor_text, other)!
-			points_per_side := current.anchor_counts[id] or {
-				default_connection_anchor_points_per_side
-			}
-			position := connection_anchor_position_for_count(anchor_text, points_per_side)!
-			anchor_index := connection_anchor_index(side, position, points_per_side)
+			points_per_side := current.anchor_counts[id] or { current.settings.default_connection_anchor_points_per_side }
+			position := connection_anchor_position_for_count(anchor_text, points_per_side,
+				current.settings)!
+			anchor_index := connection_anchor_index(side, position, points_per_side,
+				current.settings)
 			point_owner := current.endpoint_ids[id] or { id }
 			mut endpoint_points := reserved[point_owner] or { []int{} }
 			if anchor_index in endpoint_points {
@@ -429,8 +432,9 @@ fn routed_connection_points(
 			width:  plan.width
 			height: plan.height
 		}
-		grid:         dimension(route.connection.attr('grid'), config.default_connection_grid,
-			'connection grid')!
+		grid:         dimension(route.connection.attr('grid'), route.settings.default_connection_grid,
+			'connection grid', route.settings)!
+		settings:     route.settings
 	}
 	mut points := orthogonal_route_points(mut route_ctx)
 	offset := parallel_route_offset(route, parallel_index)!
@@ -471,7 +475,7 @@ fn parallel_route_offset(route request.ConnectionContext, parallel_index int) !f
 	}
 	position := parallel_start + parallel_index
 	centered_position := f64(position) - f64(parallel_count - 1) / 2
-	return centered_position * config.default_parallel_connection_offset
+	return centered_position * route.settings.default_parallel_connection_offset
 }
 
 fn routed_connection_op(
@@ -508,7 +512,8 @@ fn routed_connection_op(
 		style:        route.stroke_style
 		arrowhead:    route.kind != 'route'
 		stroke_width: dimension(connection.attr('stroke-width'), dimension(connection.attr('width'),
-			config.default_connection_stroke_width, 'connection width')!, 'connection stroke width')!
+			route.settings.default_connection_stroke_width, 'connection width', route.settings)!,
+			'connection stroke width', route.settings)!
 	}
 }
 
@@ -526,9 +531,9 @@ fn resolve_connection_endpoint(ctx request.ConnectionContext, is_source bool) !c
 		return center
 	}
 	box := ctx.bounds[id] or { return error('connection ${role} `${id}` has no bounds') }
-	points_per_side := ctx.anchor_counts[id] or { default_connection_anchor_points_per_side }
+	points_per_side := ctx.anchor_counts[id] or { ctx.settings.default_connection_anchor_points_per_side }
 	return connection_point(box, ctx.connection.attr(side_attr), ctx.connection.attr(anchor_attr),
-		other, points_per_side)
+		other, points_per_side, ctx.settings)
 }
 
 fn connection_label(index int) string {

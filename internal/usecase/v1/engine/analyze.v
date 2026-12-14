@@ -2,10 +2,11 @@ module engine
 
 import math
 import strconv
+import internal.config
 import internal.entity.model.ast
 import internal.entity.model.common
 
-fn analyze_document(root ast.Node) !ast.Document {
+fn analyze_document(root ast.Node, settings config.Settings) !ast.Document {
 	version := if root.attr('version') in ['2', '2.0'] {
 		ast.Version.v2
 	} else {
@@ -24,7 +25,7 @@ fn analyze_document(root ast.Node) !ast.Document {
 	mut raw_frames := []ast.Node{}
 	collect_typed_frame_nodes(root, mut raw_frames)
 	for raw_frame in raw_frames {
-		frame := analyze_frame(raw_frame)!
+		frame := analyze_frame(raw_frame, settings)!
 		validate_typed_frame(frame)!
 		document.frames << frame
 	}
@@ -63,7 +64,7 @@ fn collect_typed_frame_nodes(node ast.Node, mut frames []ast.Node) {
 	}
 }
 
-fn analyze_frame(node ast.Node) !ast.Frame {
+fn analyze_frame(node ast.Node, settings config.Settings) !ast.Frame {
 	mut frame := ast.Frame{
 		ElementBase: analyze_element_base(node)!
 		Layout:      analyze_layout(node)!
@@ -84,7 +85,7 @@ fn analyze_frame(node ast.Node) !ast.Frame {
 				'id': 'default'
 			}
 			children: direct_children
-		}, node, true)!
+		}, node, true, settings)!
 		return frame
 	}
 	if direct_children.len > 0 {
@@ -94,15 +95,16 @@ fn analyze_frame(node ast.Node) !ast.Frame {
 				'id': 'default'
 			}
 			children: direct_children
-		}, node, true)!
+		}, node, true, settings)!
 	}
 	for raw_layer in explicit_layers {
-		frame.layers << analyze_layer(raw_layer, node, false)!
+		frame.layers << analyze_layer(raw_layer, node, false, settings)!
 	}
 	return frame
 }
 
-fn analyze_layer(node ast.Node, frame_node ast.Node, is_default bool) !ast.Layer {
+fn analyze_layer(node ast.Node, frame_node ast.Node, is_default bool,
+	settings config.Settings) !ast.Layer {
 	id := if is_default { 'default' } else { node.attr('id') }
 	if id == '' {
 		return error('explicit <layer> requires a non-empty id')
@@ -121,11 +123,11 @@ fn analyze_layer(node ast.Node, frame_node ast.Node, is_default bool) !ast.Layer
 		Layout:   layer_layout
 	}
 	for child in node.children {
-		collect_typed_anchor_objects(child, mut layer.anchors)!
+		collect_typed_anchor_objects(child, mut layer.anchors, settings)!
 	}
 	for child in node.children {
 		if child.tag !in ['data', 'metadata'] {
-			collect_typed_connections(child, mut layer.connections)!
+			collect_typed_connections(child, mut layer.connections, settings)!
 		}
 		if child.tag in ['connection', 'connections', 'line'] {
 			continue
@@ -367,17 +369,18 @@ fn cell_text_base(node ast.Node) !ast.ElementBase {
 	return base
 }
 
-fn collect_typed_anchor_objects(node ast.Node, mut anchors []ast.AnchorObject) ! {
+fn collect_typed_anchor_objects(node ast.Node, mut anchors []ast.AnchorObject,
+	settings config.Settings) ! {
 	if node.tag == 'anchor' {
-		anchors << analyze_anchor_object(node)!
+		anchors << analyze_anchor_object(node, settings)!
 		return
 	}
 	for child in node.children {
-		collect_typed_anchor_objects(child, mut anchors)!
+		collect_typed_anchor_objects(child, mut anchors, settings)!
 	}
 }
 
-fn analyze_anchor_object(node ast.Node) !ast.AnchorObject {
+fn analyze_anchor_object(node ast.Node, settings config.Settings) !ast.AnchorObject {
 	if node.attr('id') == '' {
 		return error('<anchor> requires a non-empty id')
 	}
@@ -387,10 +390,10 @@ fn analyze_anchor_object(node ast.Node) !ast.AnchorObject {
 	if node.attr('x') == '' || node.attr('y') == '' {
 		return error('<anchor> requires x and y coordinates')
 	}
-	x := signed_dimension(node.attr('x'), 'anchor x')!
-	y := signed_dimension(node.attr('y'), 'anchor y')!
-	width := dimension(node.attr('width'), 0, 'anchor width')!
-	height := dimension(node.attr('height'), 0, 'anchor height')!
+	x := signed_dimension(node.attr('x'), 'anchor x', settings)!
+	y := signed_dimension(node.attr('y'), 'anchor y', settings)!
+	width := dimension(node.attr('width'), 0, 'anchor width', settings)!
+	height := dimension(node.attr('height'), 0, 'anchor height', settings)!
 	if width <= 0 || height <= 0 {
 		return error('<anchor> width and height must be greater than zero')
 	}
@@ -418,7 +421,8 @@ fn is_nonvisual_typed_node(node ast.Node) bool {
 		'blank']
 }
 
-fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! {
+fn collect_typed_connections(node ast.Node, mut connections []ast.Connection,
+	settings config.Settings) ! {
 	if node.tag in ['connection', 'line'] {
 		src := if node.attr('src') != '' { node.attr('src') } else { '' }
 		dst := if node.attr('dst') != '' { node.attr('dst') } else { '' }
@@ -435,13 +439,15 @@ fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! 
 				element_id:   endpoint_id(src)
 				anchor:       analyze_connection_anchor(node.attr('src-side'),
 					node.attr('src-anchor'))!
-				anchor_ratio: analyze_anchor_ratio(node.attr('src-anchor'))!
+				anchor_ratio: analyze_anchor_ratio(node.attr('src-anchor'),
+					settings.default_connection_anchor_points_per_side)!
 			}
 			target:   ast.Endpoint{
 				element_id:   endpoint_id(dst)
 				anchor:       analyze_connection_anchor(node.attr('dst-side'),
 					node.attr('dst-anchor'))!
-				anchor_ratio: analyze_anchor_ratio(node.attr('dst-anchor'))!
+				anchor_ratio: analyze_anchor_ratio(node.attr('dst-anchor'),
+					settings.default_connection_anchor_points_per_side)!
 			}
 			parallel: if node.tag == 'connection' {
 				analyze_parallel_count(node.attr('parallel'))!
@@ -465,7 +471,7 @@ fn collect_typed_connections(node ast.Node, mut connections []ast.Connection) ! 
 		return
 	}
 	for child in node.children {
-		collect_typed_connections(child, mut connections)!
+		collect_typed_connections(child, mut connections, settings)!
 	}
 }
 
@@ -646,7 +652,7 @@ fn analyze_parallel_count(value string) !int {
 	return count
 }
 
-fn analyze_anchor_ratio(value string) !f64 {
+fn analyze_anchor_ratio(value string, default_connection_anchor_points_per_side int) !f64 {
 	if value == '' {
 		return 0.5
 	}
@@ -660,12 +666,13 @@ fn analyze_anchor_ratio(value string) !f64 {
 	}
 	numeric_position := strconv.atof64(position, strconv.AtoF64Param{}) or { -1.0 }
 	if numeric_position >= 1 && numeric_position == math.floor(numeric_position) {
-		if numeric_position > 5 {
+		if numeric_position > f64(default_connection_anchor_points_per_side) {
 			return 0.5
 		}
-		return anchor_position('${int(numeric_position)}')
+		return anchor_position('${int(numeric_position)}',
+			default_connection_anchor_points_per_side)
 	}
-	ratio := anchor_position(position)!
+	ratio := anchor_position(position, default_connection_anchor_points_per_side)!
 	if ratio < 0 || ratio > 1 {
 		return error('connection anchor must be between 0 and 1')
 	}

@@ -24,6 +24,7 @@ pub fn init_svg_renderer(cfg config.Configuration) SVGRenderer {
 
 pub fn (rcvr SVG_RENDERER) render_svg(plan diagram.Plan) !svg_model.Document {
 	logger := rcvr.config.logger()
+	settings := rcvr.config.settings()
 	if plan.width <= 0 || plan.height <= 0 {
 		logger.error('IRSRRS0001', 'width=${plan.width} height=${plan.height}')
 		return error('SVG dimensions must be positive')
@@ -31,10 +32,10 @@ pub fn (rcvr SVG_RENDERER) render_svg(plan diagram.Plan) !svg_model.Document {
 	mut out := strings.new_builder(2048)
 	write_svg_header(mut out, plan)
 	if plan.layers.len == 0 {
-		write_visual_operations(mut out, plan.ops)
-		write_connection_labels(mut out, plan.ops)
+		write_visual_operations(mut out, plan.ops, settings)
+		write_connection_labels(mut out, plan.ops, settings)
 	} else {
-		write_layered_operations(mut out, plan)
+		write_layered_operations(mut out, plan, settings)
 	}
 	out.write_string('</svg>\n')
 	logger.debug('IRSRRS0002', 'operations=${plan.ops.len}')
@@ -43,7 +44,7 @@ pub fn (rcvr SVG_RENDERER) render_svg(plan diagram.Plan) !svg_model.Document {
 	}
 }
 
-fn write_layered_operations(mut out strings.Builder, plan diagram.Plan) {
+fn write_layered_operations(mut out strings.Builder, plan diagram.Plan, settings config.Settings) {
 	for index, layer in shared.ordered_draw_layers(plan.layers) {
 		if !layer.visible {
 			continue
@@ -54,14 +55,14 @@ fn write_layered_operations(mut out strings.Builder, plan diagram.Plan) {
 			out.write_string(' opacity="${number(layer.opacity)}"')
 		}
 		out.write_string('>\n')
-		write_visual_operations(mut out, layer_ops)
-		write_connection_labels(mut out, layer_ops)
+		write_visual_operations(mut out, layer_ops, settings)
+		write_connection_labels(mut out, layer_ops, settings)
 		out.write_string('</g>\n')
 	}
 	// Frame-owned metadata is unlayered and must remain above all frame layers.
 	unlayered := shared.ordered_draw_operations(plan.ops.filter(it.layer_id == ''))
-	write_visual_operations(mut out, unlayered)
-	write_connection_labels(mut out, unlayered)
+	write_visual_operations(mut out, unlayered, settings)
+	write_connection_labels(mut out, unlayered, settings)
 }
 
 fn write_svg_header(mut out strings.Builder, plan diagram.Plan) {

@@ -10,10 +10,11 @@ fn connection_point(
 	side string,
 	anchor string,
 	other common.Point,
-	points_per_side int
+	points_per_side int,
+	settings config.Settings
 ) !common.Point {
 	resolved_side := resolve_connection_side(box, side, anchor, other)!
-	pos := connection_anchor_position_for_count(anchor, points_per_side)!
+	pos := connection_anchor_position_for_count(anchor, points_per_side, settings)!
 	return point_on_bounds(box, resolved_side, pos)
 }
 
@@ -47,7 +48,8 @@ fn resolve_connection_side(box common.Bounds, side string, anchor string, other 
 	return resolved
 }
 
-fn connection_anchor_position_for_count(anchor_text string, points_per_side int) !f64 {
+fn connection_anchor_position_for_count(anchor_text string, points_per_side int,
+	settings config.Settings) !f64 {
 	if anchor_text == '' {
 		return 0.5
 	}
@@ -60,7 +62,7 @@ fn connection_anchor_position_for_count(anchor_text string, points_per_side int)
 		position = parts[1]
 	}
 	if position in ['start', 'near', 'center', 'far', 'end'] {
-		return anchor_position(position)
+		return anchor_position(position, settings.default_connection_anchor_points_per_side)
 	}
 	parsed := strconv.atof64(position, strconv.AtoF64Param{}) or {
 		return error('connection anchor must be a slot or a number between 0 and 1')
@@ -69,8 +71,8 @@ fn connection_anchor_position_for_count(anchor_text string, points_per_side int)
 		return error('connection anchor must be finite')
 	}
 	if parsed >= 1 && parsed <= points_per_side && parsed == math.floor(parsed) {
-		if points_per_side == 5 {
-			return anchor_position('${int(parsed)}')
+		if points_per_side == settings.default_connection_anchor_points_per_side {
+			return anchor_position('${int(parsed)}', settings.default_connection_anchor_points_per_side)
 		}
 		return parsed / f64(points_per_side + 1)
 	}
@@ -112,7 +114,7 @@ fn point_on_bounds(box common.Bounds, side string, anchor f64) !common.Point {
 	}
 }
 
-fn anchor_position(value string) !f64 {
+fn anchor_position(value string, default_points_per_side int) !f64 {
 	match value {
 		'start' { return 0.1 }
 		'near' { return 0.3 }
@@ -121,7 +123,13 @@ fn anchor_position(value string) !f64 {
 		'end' { return 0.9 }
 		else {}
 	}
-	if value in ['1', '2', '3', '4', '5'] {
+	if slot := strconv.atoi(value) {
+		if slot < 1 || slot > default_points_per_side {
+			return error('connection anchor must be a slot or a number between 0 and 1')
+		}
+		if default_points_per_side != 5 {
+			return f64(slot) / f64(default_points_per_side + 1)
+		}
 		return match value {
 			'1' { 0.1 }
 			'2' { 0.3 }

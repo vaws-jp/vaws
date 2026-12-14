@@ -36,6 +36,7 @@ pub fn init_default_markdown_controller(cfg config.Configuration) MarkdownContro
 
 pub fn (rcvr MARKDOWN_CONTROLLER) render_markdown_file(input request.MarkdownInput) ![]string {
 	logger := rcvr.config.logger()
+	settings := rcvr.config.settings()
 	logger.debug('ICMRMF0001', 'input=${input.input_path} theme=${input.theme}')
 	source := os.read_file(input.input_path)!
 	output_path := if input.requested_output != '' {
@@ -43,7 +44,7 @@ pub fn (rcvr MARKDOWN_CONTROLLER) render_markdown_file(input request.MarkdownInp
 	} else {
 		stem := os.file_name(input.input_path).all_before_last('.')
 		logger.debug('ICMRMF0002', 'using default output path')
-		os.join_path(os.dir(input.input_path), '${stem}${config.default_markdown_output_suffix}')
+		os.join_path(os.dir(input.input_path), '${stem}${settings.default_markdown_output_suffix}')
 	}
 	prefix := os.file_name(output_path).all_before_last('.')
 	rendered := rcvr.usecase.render_markdown_from(request.MarkdownInput{

@@ -62,10 +62,11 @@ fn execute_icon(_ cli.Command, _ config.Configuration) ! {
 fn execute_init(cmd cli.Command, cfg config.Configuration) ! {
 	logger := cfg.logger()
 	logger.info('ICEEI0001')
+	settings := cfg.settings()
 	mut parser := init_flag_parser(cmd.args, 'vaws init', 'Create a starter XML project.',
 		'[-o <directory>]')
 	parser.limit_free_args_to_exactly(0)!
-	directory := parser.string('output', `o`, config.default_init_directory, 'Output directory',
+	directory := parser.string('output', `o`, settings.default_init_directory, 'Output directory',
 		flag.FlagConfig{})
 	parser.finalize() or { return error('usage: vaws init [-o <directory>]; ${err.msg()}') }
 	init_project_initializer(cfg).init_project(directory)!
@@ -80,7 +81,7 @@ fn execute_validate(cmd cli.Command, cfg config.Configuration) ! {
 		'<input.xml>')
 	parser.limit_free_args_to_exactly(1)!
 	args := parser.finalize() or { return error('usage: vaws validate <input.xml>; ${err.msg()}') }
-	controller.init_default_render_controller(cfg).validate_file(args[0], config.default_theme_name)!
+	controller.init_default_render_controller(cfg).validate_file(args[0], cfg.settings().default_theme_name)!
 	logger.info('ICEEV0003', args[0])
 	println('valid: ${args[0]}')
 }

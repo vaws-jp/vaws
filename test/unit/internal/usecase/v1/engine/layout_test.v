@@ -23,6 +23,7 @@ fn test_layout_rectangle_in_frame() {
 }
 
 fn test_frame_metadata_band_and_group_header_have_clearance() {
+	settings := config.load().settings()
 	doc := engine_for_tests().parse_document('<frame id="main" title="Architecture" width="240" height="180" padding="40"><aws-cloud id="cloud" title="AWS Cloud"><rectangle id="api" title="API"/></aws-cloud></frame>') or {
 		assert false, err.msg()
 		return
@@ -36,7 +37,7 @@ fn test_frame_metadata_band_and_group_header_have_clearance() {
 	assert metadata_tags.len == 2
 	assert groups.len == 1
 	metadata_bottom := metadata_tags[0].y + metadata_tags[0].height
-	group_header_top := groups[0].y - config.default_item_size / 2
+	group_header_top := groups[0].y - settings.default_item_size / 2
 	assert metadata_tags[0].x == 4
 	assert metadata_tags[0].y == 4
 	assert groups[0].y == 49
@@ -165,6 +166,7 @@ fn test_unstacked_box_fills_default_to_transparent_and_explicit_fill_is_kept() {
 }
 
 fn test_vertical_group_spacing_keeps_the_next_tag_outside_previous_group() {
+	settings := config.load().settings()
 	doc := engine_for_tests().parse_document('<frame width="240" height="180" padding="0" layout="vertical" gap="8"><generic-group id="first" title="First" height="60"/><generic-group id="second" title="Second" height="60"/></frame>') or {
 		assert false, err.msg()
 		return
@@ -175,13 +177,14 @@ fn test_vertical_group_spacing_keeps_the_next_tag_outside_previous_group() {
 	}
 	groups := plans[0].ops.filter(it.kind == 'group')
 	assert groups.len == 2
-	tag_height := config.default_item_size
+	tag_height := settings.default_item_size
 	first_group_bottom := groups[0].y + groups[0].height
 	second_tag_top := groups[1].y - tag_height / 2
 	assert second_tag_top - first_group_bottom == 8
 }
 
 fn test_nested_group_padding_separates_header_tabs() {
+	settings := config.load().settings()
 	doc := engine_for_tests().parse_document('<frame width="240" height="240" padding="0"><aws-cloud id="parent" title="Parent" height="160"><ec2-instance-contents id="child" title="Child" height="80"><rectangle id="service" title="Service"/></ec2-instance-contents></aws-cloud></frame>') or {
 		assert false, err.msg()
 		return
@@ -192,12 +195,13 @@ fn test_nested_group_padding_separates_header_tabs() {
 	}
 	groups := plans[0].ops.filter(it.kind == 'group')
 	assert groups.len == 2
-	parent_header_bottom := groups[0].y + config.default_item_size / 2
-	child_header_top := groups[1].y - config.default_item_size / 2
+	parent_header_bottom := groups[0].y + settings.default_item_size / 2
+	child_header_top := groups[1].y - settings.default_item_size / 2
 	assert child_header_top - parent_header_bottom == 6
 }
 
 fn test_vertical_layout_preserves_group_gap_through_row_and_col_wrappers() {
+	settings := config.load().settings()
 	doc := engine_for_tests().parse_document('<frame width="300" height="220" padding="0" layout="vertical" gap="16"><row height="80"><col><aws-cloud id="cloud" title="AWS Cloud"><rectangle id="aws-service" title="Service"/></aws-cloud></col></row><row height="80"><col><ec2-instance-contents id="ec2" title="EC2"><rectangle id="ec2-service" title="EC2 Service"/></ec2-instance-contents></col></row></frame>') or {
 		assert false, err.msg()
 		return
@@ -209,7 +213,7 @@ fn test_vertical_layout_preserves_group_gap_through_row_and_col_wrappers() {
 	groups := plans[0].ops.filter(it.kind == 'group')
 	assert groups.len == 2
 	first_group_bottom := groups[0].y + groups[0].height
-	next_tag_top := groups[1].y - config.default_item_size / 2
+	next_tag_top := groups[1].y - settings.default_item_size / 2
 	assert next_tag_top - first_group_bottom == 16
 }
 

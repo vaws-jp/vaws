@@ -19,8 +19,8 @@ fn layout_table(node ast.Node, context request.LayoutContext, mut plan common.Pl
 	if columns == 0 {
 		return error('table must contain at least one column')
 	}
-	row_height := dimension(node.attr('row-height'), config.default_table_row_height,
-		'table row height')!
+	row_height := dimension(node.attr('row-height'), context.settings.default_table_row_height,
+		'table row height', context.settings)!
 	if row_height * f64(rows.len) > context.bounds.height {
 		return error('table content exceeds available height')
 	}
@@ -87,7 +87,7 @@ fn append_table_row(ctx request.LayoutContext, row []string, is_header bool, ali
 	node := ctx.node
 	fill := table_cell_fill(node, is_header, ctx.theme)
 	text_color := table_cell_text_color(node, is_header, ctx.theme)
-	font_size := table_cell_font_size(node, is_header)!
+	font_size := table_cell_font_size(node, is_header, ctx.settings)!
 	stroke := safe_color(node.attr('border-color'), if ctx.theme == 'dark' {
 		'#667085'
 	} else {
@@ -156,10 +156,11 @@ fn table_cell_text_color(node ast.Node, is_header bool, theme string) string {
 	return safe_color(node.attr('color'), if theme == 'dark' { '#F2F4F7' } else { '#101828' })
 }
 
-fn table_cell_font_size(node ast.Node, is_header bool) !f64 {
+fn table_cell_font_size(node ast.Node, is_header bool, settings config.Settings) !f64 {
 	if is_header {
-		return dimension(node.attr('header-font-size'), config.default_table_header_font_size,
-			'table header font size')
+		return dimension(node.attr('header-font-size'), settings.default_table_header_font_size,
+			'table header font size', settings)
 	}
-	return dimension(node.attr('font-size'), config.default_table_font_size, 'table font size')
+	return dimension(node.attr('font-size'), settings.default_table_font_size, 'table font size',
+		settings)
 }

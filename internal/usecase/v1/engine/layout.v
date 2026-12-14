@@ -7,12 +7,9 @@ import internal.entity.request
 import internal.entity.model.ast
 import internal.entity.model.common
 
-const frame_metadata_tag_inset = 4.0
-const frame_metadata_tag_height = 18.0
-const frame_metadata_clearance = 2.0
-
 fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common.Plan {
 	cfg := rcvr.config
+	settings := cfg.settings()
 	logger := cfg.logger()
 	if input.theme !in ['light', 'dark'] {
 		logger.warn('IUVELBPFC0001', input.theme)
@@ -22,7 +19,7 @@ fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common
 	if input.base_dir != '' {
 		logger.debug('IUVELBPFC0002', 'base directory=${input.base_dir}')
 		resolve_table_imports(mut normalized.syntax, input.base_dir)!
-		normalized.semantic = analyze_document(normalized.syntax)!
+		normalized.semantic = analyze_document(normalized.syntax, settings)!
 	}
 	mut frames := []ast.Node{}
 	collect_frames(normalized.syntax, mut frames)
@@ -41,8 +38,8 @@ fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common
 	}
 	logger.debug('IUVELBPFC0004', '${frames.len}')
 	catalog := config.asset_catalog_with_config(cfg)
-	root_item_size := dimension(normalized.syntax.attr('item-size'), config.default_item_size,
-		'item size') or {
+	root_item_size := dimension(normalized.syntax.attr('item-size'), settings.default_item_size,
+		'item size', settings) or {
 		logger.error('IUVELBPFC0005', err.msg())
 		return err
 	}
@@ -52,6 +49,7 @@ fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common
 			node:      frame
 			theme:     input.theme
 			catalog:   catalog
+			settings:  settings
 			item_size: root_item_size
 		}) or {
 			logger.error('IUVELBPFC0006', 'frame=${frame.attr('id')}: ${err.msg()}')
@@ -62,12 +60,13 @@ fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common
 	return plans
 }
 
-fn combine_plans_with_logger(plans []common.Plan, logger global.LoggerInterface) !common.Plan {
+fn combine_plans_with_logger(plans []common.Plan, logger global.LoggerInterface,
+	settings config.Settings) !common.Plan {
 	if plans.len == 0 {
 		logger.warn('IUVELCPWL0001', 'no plans to combine')
 		return error('no frames to combine')
 	}
-	width, height := combined_plan_size(plans)
+	width, height := combined_plan_size(plans, settings)
 	mut combined := common.Plan{
 		theme:      plans[0].theme
 		width:      width
@@ -77,14 +76,14 @@ fn combine_plans_with_logger(plans []common.Plan, logger global.LoggerInterface)
 	mut offset_y := 0.0
 	for index, plan in plans {
 		append_shifted_plan_ops(plan, offset_y, index, mut combined)
-		offset_y += plan.height + config.default_frame_spacing
+		offset_y += plan.height + settings.default_frame_spacing
 	}
 	return combined
 }
 
-fn combined_plan_size(plans []common.Plan) (f64, f64) {
+fn combined_plan_size(plans []common.Plan, settings config.Settings) (f64, f64) {
 	mut width := 0.0
-	mut height := config.default_frame_spacing * f64(plans.len - 1)
+	mut height := settings.default_frame_spacing * f64(plans.len - 1)
 	for plan in plans {
 		width = math.max(width, plan.width)
 		height += plan.height
@@ -124,12 +123,14 @@ fn collect_frames(node ast.Node, mut frames []ast.Node) {
 
 fn build_frame_plan(input request.LayoutContext) !common.Plan {
 	frame := input.node
-	mut plan := init_frame_plan(frame, input.theme)!
-	padding := dimension(frame.attr('padding'), config.default_frame_padding, 'frame padding')!
-	gap := dimension(frame.attr('gap'), config.default_layout_gap, 'frame gap')!
-	item_size := dimension(frame.attr('item-size'), input.item_size, 'item size')!
-	content_top := frame_content_top(frame, padding, input.catalog, mut plan)!
-	body_center_shift := frame_body_center_shift(frame, padding)
+	mut plan := init_frame_plan(frame, input.theme, input.settings)!
+	padding := dimension(frame.attr('padding'), input.settings.default_frame_padding, 'frame padding',
+		input.settings)!
+	gap := dimension(frame.attr('gap'), input.settings.default_layout_gap, 'frame gap',
+		input.settings)!
+	item_size := dimension(frame.attr('item-size'), input.item_size, 'item size', input.settings)!
+	content_top := frame_content_top(frame, padding, input.catalog, input.settings, mut plan)!
+	body_center_shift := frame_body_center_shift(frame, padding, input.settings)
 	base_context := request.LayoutContext{
 		node:      frame
 		bounds:    common.Bounds{
@@ -142,6 +143,7 @@ fn build_frame_plan(input request.LayoutContext) !common.Plan {
 		gap:       gap
 		theme:     input.theme
 		catalog:   input.catalog
+		settings:  input.settings
 		item_size: item_size
 	}
 	for layer_node in normalized_frame_layers(frame) {
@@ -167,7 +169,7 @@ fn build_frame_plan(input request.LayoutContext) !common.Plan {
 			Display:  display
 		}
 	}
-	layout_connections(frame, mut plan)!
+	layout_connections(frame, input.settings, mut plan)!
 	return plan
 }
 
@@ -208,10 +210,10 @@ fn normalized_frame_layers(frame ast.Node) []ast.Node {
 	return layers
 }
 
-fn init_frame_plan(frame ast.Node, theme string) !common.Plan {
-	default_width, default_height := frame_canvas_defaults(frame)!
-	width := dimension(frame.attr('width'), default_width, 'frame width')!
-	height := dimension(frame.attr('height'), default_height, 'frame height')!
+fn init_frame_plan(frame ast.Node, theme string, settings config.Settings) !common.Plan {
+	default_width, default_height := frame_canvas_defaults(frame, settings)!
+	width := dimension(frame.attr('width'), default_width, 'frame width', settings)!
+	height := dimension(frame.attr('height'), default_height, 'frame height', settings)!
 	if width <= 0 || height <= 0 {
 		return error('frame width and height must be positive')
 	}
@@ -232,13 +234,14 @@ fn frame_content_top(
 	frame ast.Node,
 	padding f64,
 	catalog common.AssetCatalog,
+	settings config.Settings,
 	mut plan common.Plan
 ) !f64 {
 	has_metadata := frame.attr('title') != '' || frame.attr('version') != ''
 	if !has_metadata {
 		return padding
 	}
-	mut tag_x := frame_metadata_tag_inset
+	mut tag_x := settings.frame_metadata_tag_inset
 	for value in [frame.attr('id'), frame.attr('title'), frame.attr('version')] {
 		if value == '' {
 			continue
@@ -248,9 +251,9 @@ fn frame_content_top(
 			kind:       'metadata_tag'
 			label:      value
 			x:          tag_x
-			y:          frame_metadata_tag_inset
+			y:          settings.frame_metadata_tag_inset
 			width:      tag_width
-			height:     frame_metadata_tag_height
+			height:     settings.frame_metadata_tag_height
 			fill:       'none'
 			stroke:     '#CBD5E1'
 			text_color: '#64748B'
@@ -259,16 +262,16 @@ fn frame_content_top(
 		}
 		tag_x += tag_width + 4
 	}
-	header_overhang := children_top_overhang(frame, catalog)!
+	header_overhang := children_top_overhang(frame, catalog, settings)!
 	return math.max(padding,
-		frame_metadata_tag_inset + frame_metadata_tag_height + header_overhang +
-			frame_metadata_clearance)
+		settings.frame_metadata_tag_inset + settings.frame_metadata_tag_height +
+			header_overhang + settings.frame_metadata_clearance)
 }
 
-fn frame_body_center_shift(frame ast.Node, padding f64) f64 {
+fn frame_body_center_shift(frame ast.Node, padding f64, settings config.Settings) f64 {
 	if frame.attr('title') == '' && frame.attr('version') == '' {
 		return 0
 	}
 	// Center the body in the space below the metadata band without shrinking it.
-	return math.min(frame_metadata_tag_height / 2, padding)
+	return math.min(settings.frame_metadata_tag_height / 2, padding)
 }

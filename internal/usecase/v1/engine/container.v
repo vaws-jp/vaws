@@ -7,8 +7,9 @@ import internal.entity.model.ast
 import internal.entity.model.common
 
 fn layout_container_node(node ast.Node, context request.LayoutContext, mut plan common.Plan) ! {
-	padding := container_padding(node)!
-	gap := dimension(node.attr('gap'), config.default_layout_gap, 'container gap')!
+	padding := container_padding(node, context.settings)!
+	gap := dimension(node.attr('gap'), context.settings.default_layout_gap, 'container gap',
+		context.settings)!
 	layout := container_layout(node)
 	mut container_context := context
 	container_context.node = node
@@ -31,7 +32,7 @@ fn layout_container_node(node ast.Node, context request.LayoutContext, mut plan 
 	layout_container_children(container_context, mut plan)!
 }
 
-fn container_padding(node ast.Node) !f64 {
+fn container_padding(node ast.Node, settings config.Settings) !f64 {
 	padding_text := if node.attr('padding') != '' {
 		node.attr('padding')
 	} else {
@@ -46,17 +47,17 @@ fn container_padding(node ast.Node) !f64 {
 		'auto-scaling-group',
 		'security-group',
 	] {
-		config.default_container_padding
+		settings.default_container_padding
 	} else {
-		config.default_group_padding
+		settings.default_group_padding
 	}
-	return dimension(padding_text, default_node_padding, 'container padding')
+	return dimension(padding_text, default_node_padding, 'container padding', settings)
 }
 
 fn layout_container_children(context request.LayoutContext, mut plan common.Plan) ! {
 	node := context.node
-	header_inside := group_header_overhang(node, context.catalog)
-	child_overhang := children_top_overhang(node, context.catalog)!
+	header_inside := group_header_overhang(node, context.catalog, context.settings)
+	child_overhang := children_top_overhang(node, context.catalog, context.settings)!
 	top_inset := if header_inside > 0 && child_overhang > 0 {
 		header_inside + child_overhang + 6.0
 	} else {
@@ -73,7 +74,7 @@ fn layout_container_children(context request.LayoutContext, mut plan common.Plan
 	layout_children(node.children, child_context, mut plan)!
 }
 
-fn children_top_overhang(node ast.Node, catalog common.AssetCatalog) !f64 {
+fn children_top_overhang(node ast.Node, catalog common.AssetCatalog, settings config.Settings) !f64 {
 	children := visible_layout_children(node.children)
 	if children.len == 0 {
 		return 0
@@ -81,11 +82,11 @@ fn children_top_overhang(node ast.Node, catalog common.AssetCatalog) !f64 {
 	if container_layout(node) in ['horizontal', 'row'] {
 		mut max_overhang := 0.0
 		for child in children {
-			max_overhang = math.max(max_overhang, layout_top_overhang(child, catalog)!)
+			max_overhang = math.max(max_overhang, layout_top_overhang(child, catalog, settings)!)
 		}
 		return max_overhang
 	}
-	return layout_top_overhang(children[0], catalog)!
+	return layout_top_overhang(children[0], catalog, settings)!
 }
 
 fn container_layout(node ast.Node) string {
@@ -131,7 +132,8 @@ fn append_group_op(node ast.Node, context request.LayoutContext, step f64, mut p
 		stroke:     safe_color(node.attr('stroke'), group_style.stroke)
 		style:      group_style.line_style
 		icon_data:  group_icon_data
-		font_size:  dimension(node.attr('font-size'), config.default_group_font_size, 'group font size')!
+		font_size:  dimension(node.attr('font-size'), context.settings.default_group_font_size,
+			'group font size', context.settings)!
 		radius:     0
 	}
 }

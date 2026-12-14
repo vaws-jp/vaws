@@ -17,14 +17,14 @@ fn write_group_frames(mut out strings.Builder, op diagram.DrawOp) {
 	write_group_frame(mut out, op, op.x, op.y, op.fill, dash)
 }
 
-fn write_group(mut out strings.Builder, op diagram.DrawOp) {
-	tag_height := config.default_item_size
+fn write_group(mut out strings.Builder, op diagram.DrawOp, settings config.Settings) {
+	tag_height := settings.default_item_size
 	dash := if op.style == 'dashed' { ' stroke-dasharray="6 4"' } else { '' }
 	if op.label != '' {
 		icon_space := if op.icon_data != '' {
-			config.default_group_icon_label_space
+			settings.default_group_icon_label_space
 		} else {
-			config.default_group_label_space
+			settings.default_group_label_space
 		}
 		tag_width := math.min(op.width - 16, math.max(80.0, f64(op.label.len) * 7 + icon_space + 12))
 		tag_tip := math.min(op.width - 2, tag_width + 14)
@@ -42,7 +42,7 @@ fn write_group(mut out strings.Builder, op diagram.DrawOp) {
 		label_font_size := if op.font_size > 0 {
 			op.font_size
 		} else {
-			config.default_svg_font_size
+			settings.default_svg_font_size
 		}
 		out.write_string('<text x="${number(label_x)}" y="${number(op.y)}" dominant-baseline="middle" fill="${op.stroke}" font-family="Helvetica" font-size="${number(label_font_size)}">${xml.escape_text(op.label, xml.EscapeConfig{})}</text>\n')
 	}

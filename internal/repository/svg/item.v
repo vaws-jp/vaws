@@ -14,17 +14,17 @@ fn write_port(mut out strings.Builder, op diagram.DrawOp) {
 	}
 }
 
-fn write_item(mut out strings.Builder, op diagram.DrawOp) {
+fn write_item(mut out strings.Builder, op diagram.DrawOp, settings config.Settings) {
 	requested_icon_size := if op.icon_size > 0 {
 		op.icon_size
 	} else {
-		config.default_icon_render_size
+		settings.default_icon_render_size
 	}
 	icon_size := math.min(requested_icon_size, math.min(op.width, op.height * 0.6))
 	icon_x := op.x + (op.width - icon_size) / 2 + op.offset_x
-	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
-	label_lines := shared.wrap_item_label(op.label, int(math.max(1.0, math.floor(config.default_item_label_width / (label_font_size * config.default_item_label_char_width)))))
-	line_height := label_font_size * config.default_item_label_line_height
+	label_font_size := if op.font_size > 0 { op.font_size } else { settings.default_svg_font_size }
+	label_lines := shared.wrap_item_label(op.label, int(math.max(1.0, math.floor(settings.default_item_label_width / (label_font_size * settings.default_item_label_char_width)))))
+	line_height := label_font_size * settings.default_item_label_line_height
 	label_height := f64(label_lines.len) * line_height
 	icon_y := op.y + math.max(0.0, (op.height - icon_size - label_height) / 2) + op.offset_y
 	if op.icon_data != '' {
@@ -36,12 +36,13 @@ fn write_item(mut out strings.Builder, op diagram.DrawOp) {
 	if label_lines.len == 0 {
 		return
 	}
-	write_item_label(mut out, op, icon_y + icon_size + label_font_size, label_lines)
+	write_item_label(mut out, op, icon_y + icon_size + label_font_size, label_lines, settings)
 }
 
-fn write_item_label(mut out strings.Builder, op diagram.DrawOp, label_y f64, lines []string) {
-	label_font_size := if op.font_size > 0 { op.font_size } else { config.default_svg_font_size }
-	line_height := label_font_size * config.default_item_label_line_height
+fn write_item_label(mut out strings.Builder, op diagram.DrawOp, label_y f64, lines []string,
+	settings config.Settings) {
+	label_font_size := if op.font_size > 0 { op.font_size } else { settings.default_svg_font_size }
+	line_height := label_font_size * settings.default_item_label_line_height
 	label_x := op.x + op.width / 2
 	out.write_string('<text x="${number(label_x)}" y="${number(label_y)}" text-anchor="middle" fill="${op.text_color}" font-family="Assistant, sans-serif" font-size="${number(label_font_size)}">\n')
 	for index, line in lines {

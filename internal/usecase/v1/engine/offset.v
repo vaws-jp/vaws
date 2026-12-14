@@ -1,14 +1,14 @@
 module engine
 
-import internal.config
 import math
+import internal.config
 import internal.entity.model.common
 
-fn route_is_clear(points []common.Point, obstacles []common.Bounds) bool {
+fn route_is_clear(points []common.Point, obstacles []common.Bounds, settings config.Settings) bool {
 	if points.len < 2 {
 		return true
 	}
-	clearance := config.default_route_clearance
+	clearance := settings.default_route_clearance
 	for index in 0 .. points.len - 1 {
 		start := points[index]
 		end := points[index + 1]
