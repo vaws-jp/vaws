@@ -262,13 +262,19 @@ composition and component variants are in `model/ast`.
 - Inputs: `request.RenderInput`, `request.DiffInput`, `request.MarkdownInput`.
 - Internal operation inputs: `request.LayoutContext`,
   `request.ConnectionContext`, and `request.RouteContext`.
-- Outputs: `response.RenderedSVG`, `response.DiffImages`,
+- Outputs: `response.RenderedSVG`, `response.RenderedPPTX`, `response.DiffImages`,
   `response.MarkdownResult`, `response.ProjectIndex`, `response.IconEntry`,
   and `response.Diagnostic`.
 
 Request and response package boundaries are reflected in the function
 signatures; their struct names do not duplicate `Request` or `Response`
 suffixes.
+
+Renderer-specific output models are grouped by format: `model/svg.Document`
+holds serialized SVG, while `model/pptx.Presentation` contains slide images and
+`model/pptx.Package` contains the OPC parts written into the `.pptx` ZIP
+container. PPTX slide images reference SVG documents produced from the same
+shared `model/common.Plan`.
 
 `Plan.ops` is the current flat operation source of truth. Each operation carries
 `layer_id`; the SVG renderer groups operations by that ID and applies the

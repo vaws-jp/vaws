@@ -14,7 +14,8 @@ fn test_upstream_v2_fixture_renders_with_shared_engine() {
 		return
 	}
 	cfg := config.load()
-	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
+	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg),
+		repository.init_svg_renderer(cfg), repository.init_pptx_renderer(cfg))
 	rendered := renderer.render_svgs_from(request.RenderInput{
 		source:   source
 		theme:    'light'
@@ -32,4 +33,16 @@ fn test_upstream_v2_fixture_renders_with_shared_engine() {
 	assert svg.contains('network_u')
 	assert svg.contains('L01')
 	assert svg.contains('L36')
+	pptx := renderer.render_pptx_from(request.RenderInput{
+		source:   source
+		theme:    'light'
+		base_dir: os.dir(fixture_path)
+	}) or {
+		assert false, err.msg()
+		return
+	}
+	assert pptx.content[0] == 0x50
+	assert pptx.content[1] == 0x4b
+	assert pptx.content.bytestr().contains('ppt/slides/slide1.xml')
+	assert pptx.content.bytestr().contains('ppt/media/diagram1.svg')
 }

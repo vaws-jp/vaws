@@ -36,7 +36,7 @@ fn test_mcode_formats_stable_code_and_message() {
 }
 
 fn test_mcode_registry_is_indexed_by_code() {
-	assert global.mcodes.len == 106
+	assert global.mcodes.len == 111
 	assert global.mcodes['CMM0001'] == 'Application started'
 	assert global.mcodes['ICDDF0001'] == 'Diagram comparison started'
 	assert global.mcodes['IUVERORP0002'] == 'Simple route avoids all obstacles'

@@ -10,6 +10,7 @@ pub:
 	document       ast.ParsedDocument
 	base_dir       string
 	theme          string
+	output_format  string
 	combine_frames bool
 	debug          bool
 	debug_override bool

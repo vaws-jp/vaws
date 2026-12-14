@@ -4,10 +4,11 @@ import internal.config
 import encoding.xml
 import math
 import strings
+import internal.entity.model.svg
 import internal.entity.model.common
 
 pub interface SVGRenderer {
-	render_svg(plan common.Plan) !string
+	render_svg(plan common.Plan) !svg.Document
 }
 
 struct SVG_RENDERER {
@@ -20,7 +21,7 @@ pub fn init_svg_renderer(cfg config.Configuration) SVGRenderer {
 	}
 }
 
-pub fn (rcvr SVG_RENDERER) render_svg(plan common.Plan) !string {
+pub fn (rcvr SVG_RENDERER) render_svg(plan common.Plan) !svg.Document {
 	logger := rcvr.config.logger()
 	if plan.width <= 0 || plan.height <= 0 {
 		logger.error('IRSRS0001', 'width=${plan.width} height=${plan.height}')
@@ -36,7 +37,9 @@ pub fn (rcvr SVG_RENDERER) render_svg(plan common.Plan) !string {
 	}
 	out.write_string('</svg>\n')
 	logger.debug('IRSRS0002', 'operations=${plan.ops.len}')
-	return out.str()
+	return svg.Document{
+		xml: out.str()
+	}
 }
 
 fn write_layered_operations(mut out strings.Builder, plan common.Plan) {

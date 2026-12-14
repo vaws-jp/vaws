@@ -25,16 +25,46 @@ pub fn init_render_controller(cfg config.Configuration, render_usecase usecase.R
 }
 
 pub fn init_default_render_controller(cfg config.Configuration) RenderController {
-	render_usecase := usecase.init_render_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
+	render_usecase := usecase.init_render_usecase(cfg, engine.init_engine(cfg),
+		repository.init_svg_renderer(cfg), repository.init_pptx_renderer(cfg))
 	return init_render_controller(cfg, render_usecase)
 }
 
 pub fn (rcvr RENDER_CONTROLLER) render_file(input request.RenderInput) ![]string {
 	logger := rcvr.config.logger()
-	logger.debug('ICRRF0001', 'input=${input.input_path} theme=${input.theme} combined=${input.combine_frames}')
+	output_format := if input.output_format == '' {
+		config.default_output_format
+	} else {
+		input.output_format
+	}
+	logger.debug('ICRRF0001', 'input=${input.input_path} theme=${input.theme} format=${output_format}')
+	if output_format !in [config.default_output_format, config.pptx_output_format] {
+		return error('unsupported output format: ${output_format}')
+	}
+	if output_format == config.pptx_output_format {
+		if input.combine_frames {
+			return error('--combine-frames is only supported with --format svg')
+		}
+		if input.output_path == '-' {
+			return error('PPTX output cannot be written to standard output')
+		}
+		source := os.read_file(input.input_path)!
+		rendered := rcvr.usecase.render_pptx_from(request.RenderInput{
+			source:         source
+			output_format:  output_format
+			theme:          input.theme
+			base_dir:       os.dir(os.abs_path(input.input_path))
+			debug:          input.debug
+			debug_override: input.debug_override
+		})!
+		os.write_file_array(input.output_path, rendered.content)!
+		logger.debug('ICRRF0005', input.output_path)
+		return [input.output_path]
+	}
 	source := os.read_file(input.input_path)!
 	artifacts := rcvr.usecase.render_svgs_from(request.RenderInput{
 		source:         source
+		output_format:  output_format
 		combine_frames: input.combine_frames
 		theme:          input.theme
 		base_dir:       os.dir(os.abs_path(input.input_path))

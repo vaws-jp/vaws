@@ -1,8 +1,8 @@
 # Internal Architecture
 
-This page describes the implemented package boundaries and runtime path. It
-does not describe future renderers or claim that the current SVG pipeline uses
-the typed AST as its layout input.
+This page describes the implemented package boundaries and runtime path. The
+shared parser and layout engine feed both SVG and PPTX output; the current
+layout input is still the syntax tree rather than the typed AST.
 
 ## Runtime flow
 
@@ -28,8 +28,13 @@ flowchart TD
     Plan --> LegacyOps["flat model.common.DrawOp (string kind + layer_id)"]
     DrawLayers --> SVG["SVG Repository / Renderer"]
     LegacyOps --> SVG
-    SVG --> Response["entity/response output"]
-    Response --> Controller
+    SVG --> SVGDocument["model.svg.Document"]
+    SVGDocument --> SVGResponse["response.RenderedSVG"]
+    SVGDocument --> PPTXModel["model.pptx Presentation / Slides"]
+    PPTXModel --> PPTX["PPTX Repository / OPC package"]
+    PPTX --> PPTXResponse["response.RenderedPPTX"]
+    SVGResponse --> Controller["Controller"]
+    PPTXResponse --> Controller
 
     Markdown["Markdown or CDATA table content"] --> MdParser["x.markdown GFM AST"]
     MdParser --> Table["model.ast.Table"]
@@ -49,11 +54,13 @@ known migration boundary rather than a completed Scene Graph pipeline.
 | Package | Contents |
 |---|---|
 | `internal/entity/model/common` | Reusable geometry, styles, identity/display, assets, and drawing-plan models. This package is independent of request/response and can be imported by every layer. |
+| `internal/entity/model/svg` | SVG document model returned by the SVG renderer. |
+| `internal/entity/model/pptx` | Presentation, slide, vector-image, and OPC package-part models for PPTX output. |
 | `internal/entity/model/ast` | XML syntax nodes and the typed document/frame/layer/element/table/connection model. AST models may use `common`. |
 | `internal/entity/request` | Function inputs and short-lived operation contexts. Request types may use `ast` and `common`. |
 | `internal/entity/response` | Function outputs such as rendered SVGs, diagnostics, project indexes, and diff/Markdown results. |
 | `internal/usecase` | Coordinates parsing, validation, layout, rendering, Markdown embedding, and diff operations. |
-| `internal/repository` | SVG output and asset lookup. |
+| `internal/repository` | SVG/PPTX output and asset lookup. |
 
 Dependency direction is `ast → common`, `request → ast/common`, and
 `response → common` where required. `common` has no dependency on higher-level
@@ -63,6 +70,8 @@ types instead of treating every value as a generic entity.
 ## Current limits
 
 - `model.common.DrawOp` remains a generic structure with a string `kind`.
+- PPTX slides preserve SVG output as a vector picture; individual diagram
+  elements are not editable PowerPoint shapes.
 - The typed AST exists, but layout and connection routing still operate on
   syntax `Node` values.
 - A resolved Scene Graph and typed Drawing IR have not been implemented.

@@ -27,7 +27,8 @@ pub fn init_markdown_controller(cfg config.Configuration,
 pub fn init_default_markdown_controller(cfg config.Configuration) MarkdownController {
 	diagram_engine := engine.init_engine(cfg)
 	svg_renderer := repository.init_svg_renderer(cfg)
-	render_usecase := usecase.init_render_usecase(cfg, diagram_engine, svg_renderer)
+	render_usecase := usecase.init_render_usecase(cfg, diagram_engine, svg_renderer,
+		repository.init_pptx_renderer(cfg))
 	markdown_usecase := usecase.init_markdown_usecase(cfg, render_usecase)
 	return init_markdown_controller(cfg, markdown_usecase)
 }

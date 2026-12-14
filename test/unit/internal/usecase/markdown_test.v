@@ -9,7 +9,8 @@ import internal.entity.request
 fn test_markdown_fenced_xml_renders_to_sidecar() {
 	source := '# diagram\n\n```xml\n<frame width="200" height="120"><rectangle id="api" title="API"/></frame>\n```\n'
 	cfg := config.load()
-	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg), repository.init_svg_renderer(cfg))
+	renderer := usecase.init_render_usecase(cfg, engine.init_engine(cfg),
+		repository.init_svg_renderer(cfg), repository.init_pptx_renderer(cfg))
 	markdown := usecase.init_markdown_usecase(cfg, renderer)
 	result := markdown.render_markdown_from(request.MarkdownInput{
 		source: source

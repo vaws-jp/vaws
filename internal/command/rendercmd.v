@@ -7,7 +7,7 @@ fn render_command(cfg config.Configuration) cli.Command {
 	return cli.Command{
 		name:          'render'
 		usage:         '<input.xml> [options]'
-		description:   'Render an XML diagram to SVG.'
+		description:   'Render an XML diagram to SVG or PPTX.'
 		disable_flags: true
 		flags:         command_flags(render_flags())
 		execute:       fn [cfg] (cmd cli.Command) ! {
@@ -22,7 +22,7 @@ fn render_flags() []cli.Flag {
 		cli.Flag{
 			flag:        .string
 			name:        'format'
-			description: 'Output format (svg).'
+			description: 'Output format (svg or pptx).'
 		},
 		cli.Flag{
 			flag:        .string

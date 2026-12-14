@@ -1,0 +1,272 @@
+module repository
+
+import internal.config
+import encoding.base64
+import encoding.xml
+import math
+import strings
+import internal.entity.model.pptx
+
+const pptx_slide_width_emu = u32(12192000)
+const pptx_slide_height_emu = u32(6858000)
+const pptx_fallback_png_base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII='
+
+pub interface PPTXRenderer {
+	render_pptx(presentation pptx.Presentation) ![]u8
+}
+
+struct PPTX_RENDERER {
+	config config.Configuration
+}
+
+pub fn init_pptx_renderer(cfg config.Configuration) PPTXRenderer {
+	return PPTX_RENDERER{
+		config: cfg
+	}
+}
+
+pub fn (rcvr PPTX_RENDERER) render_pptx(presentation pptx.Presentation) ![]u8 {
+	logger := rcvr.config.logger()
+	if presentation.slides.len == 0 {
+		logger.error('IRPRP0001', 'slide count is zero')
+		return error('PPTX presentation must contain at least one slide')
+	}
+	package := build_pptx_package(presentation)!
+	logger.debug('IRPRP0002', 'slides=${presentation.slides.len} parts=${package.parts.len}')
+	return zip_package(package)
+}
+
+fn build_pptx_package(presentation pptx.Presentation) !pptx.Package {
+	mut package := pptx.Package{
+		parts: []pptx.PackagePart{cap: 9 + presentation.slides.len * 4}
+	}
+	add_package_part(mut package, '[Content_Types].xml', content_types_xml(presentation.slides.len))
+	add_package_part(mut package, '_rels/.rels', root_relationships_xml())
+	add_package_part(mut package, 'ppt/presentation.xml', presentation_xml(presentation.slides.len))
+	add_package_part(mut package, 'ppt/_rels/presentation.xml.rels',
+		presentation_relationships_xml(presentation.slides.len))
+	add_package_part(mut package, 'ppt/slideMasters/slideMaster1.xml', slide_master_xml())
+	add_package_part(mut package, 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
+		slide_master_relationships_xml())
+	add_package_part(mut package, 'ppt/slideLayouts/slideLayout1.xml', slide_layout_xml())
+	add_package_part(mut package, 'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
+		slide_layout_relationships_xml())
+	add_package_part(mut package, 'ppt/theme/theme1.xml', theme_xml())
+	fallback_png := base64.decode_strict(pptx_fallback_png_base64)!
+	for index, slide in presentation.slides {
+		slide_number := index + 1
+		add_package_part(mut package, 'ppt/slides/slide${slide_number}.xml',
+			slide_xml(slide, slide_number))
+		add_package_part(mut package, 'ppt/slides/_rels/slide${slide_number}.xml.rels',
+			slide_relationships_xml(slide_number))
+		add_package_binary_part(mut package, 'ppt/media/preview${slide_number}.png', fallback_png)
+		add_package_part(mut package, 'ppt/media/diagram${slide_number}.svg',
+			slide.image.document.xml)
+	}
+	return package
+}
+
+fn add_package_part(mut package pptx.Package, path string, content string) {
+	package.parts << pptx.PackagePart{
+		path:    path
+		content: content.bytes()
+	}
+}
+
+fn add_package_binary_part(mut package pptx.Package, path string, content []u8) {
+	package.parts << pptx.PackagePart{
+		path:    path
+		content: content
+	}
+}
+
+fn content_types_xml(slide_count int) string {
+	mut out := strings.new_builder(1024)
+	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+	out.write_string('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">')
+	out.write_string('<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>')
+	out.write_string('<Default Extension="xml" ContentType="application/xml"/>')
+	out.write_string('<Default Extension="png" ContentType="image/png"/>')
+	out.write_string('<Default Extension="svg" ContentType="image/svg+xml"/>')
+	out.write_string('<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>')
+	out.write_string('<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>')
+	out.write_string('<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>')
+	out.write_string('<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>')
+	for index in 1 .. slide_count + 1 {
+		out.write_string('<Override PartName="/ppt/slides/slide${index}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>')
+	}
+	out.write_string('</Types>')
+	return out.str()
+}
+
+fn root_relationships_xml() string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'
+}
+
+fn presentation_xml(slide_count int) string {
+	mut out := strings.new_builder(1024)
+	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+	out.write_string('<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">')
+	out.write_string('<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>')
+	out.write_string('<p:sldIdLst>')
+	for index in 0 .. slide_count {
+		out.write_string('<p:sldId id="${256 + index}" r:id="rId${index + 2}"/>')
+	}
+	out.write_string('</p:sldIdLst>')
+	out.write_string('<p:sldSz cx="${pptx_slide_width_emu}" cy="${pptx_slide_height_emu}" type="screen16x9"/>')
+	out.write_string('<p:notesSz cx="6858000" cy="9144000"/>')
+	out.write_string('</p:presentation>')
+	return out.str()
+}
+
+fn presentation_relationships_xml(slide_count int) string {
+	mut out := strings.new_builder(512)
+	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+	out.write_string('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">')
+	out.write_string('<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>')
+	for index in 0 .. slide_count {
+		out.write_string('<Relationship Id="rId${index + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${index + 1}.xml"/>')
+	}
+	out.write_string('</Relationships>')
+	return out.str()
+}
+
+fn slide_master_xml() string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="vaws Master"><p:spTree>${empty_shape_tree()}</p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="hlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:sldLayoutIdLst><p:sldLayoutId id="1" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"/></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr><a:defRPr sz="1800"/></a:lvl1pPr></p:bodyStyle><p:otherStyle><a:defRPr sz="1800"/></p:otherStyle></p:txStyles></p:sldMaster>'
+}
+
+fn slide_master_relationships_xml() string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>'
+}
+
+fn slide_layout_xml() string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${empty_shape_tree()}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>'
+}
+
+fn slide_layout_relationships_xml() string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>'
+}
+
+fn empty_shape_tree() string {
+	return '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
+}
+
+fn slide_xml(slide pptx.Slide, slide_number int) string {
+	cx, cy, x, y := slide_image_bounds(slide.image.width, slide.image.height)
+	escaped_frame := xml.escape_text(slide.image.frame_id, xml.EscapeConfig{})
+	mut out := strings.new_builder(1024)
+	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
+	out.write_string('<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>')
+	out.write_string(empty_shape_tree())
+	out.write_string('<p:pic><p:nvPicPr><p:cNvPr id="2" name="Diagram ${slide_number}" descr="${escaped_frame}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>')
+	out.write_string('<p:blipFill><a:blip r:embed="rId2"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>')
+	out.write_string('<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+	out.write_string('</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
+	return out.str()
+}
+
+fn slide_image_bounds(width f64, height f64) (u32, u32, u32, u32) {
+	if width <= 0 || height <= 0 {
+		return 0, 0, 0, 0
+	}
+	slide_ratio := f64(pptx_slide_width_emu) / f64(pptx_slide_height_emu)
+	image_ratio := width / height
+	if image_ratio > slide_ratio {
+		cx := pptx_slide_width_emu
+		cy := u32(math.round(f64(cx) / image_ratio))
+		return cx, cy, 0, (pptx_slide_height_emu - cy) / 2
+	}
+	cy := pptx_slide_height_emu
+	cx := u32(math.round(f64(cy) * image_ratio))
+	return cx, cy, (pptx_slide_width_emu - cx) / 2, 0
+}
+
+fn slide_relationships_xml(slide_number int) string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/preview${slide_number}.png"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/diagram${slide_number}.svg"/></Relationships>'
+}
+
+fn theme_xml() string {
+	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="vaws"><a:themeElements><a:clrScheme name="vaws"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="vaws"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="vaws"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:shade val="95000"/></a:schemeClr></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:shade val="90000"/></a:schemeClr></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:tint val="95000"/></a:schemeClr></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:tint val="90000"/></a:schemeClr></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>'
+}
+
+fn zip_package(package pptx.Package) []u8 {
+	mut out := []u8{}
+	mut local_offsets := []u32{cap: package.parts.len}
+	mut checksums := []u32{cap: package.parts.len}
+	for part in package.parts {
+		local_offsets << u32(out.len)
+		checksum := crc32(part.content)
+		checksums << checksum
+		append_u32(mut out, 0x04034b50)
+		append_u16(mut out, 20)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u32(mut out, checksum)
+		append_u32(mut out, u32(part.content.len))
+		append_u32(mut out, u32(part.content.len))
+		append_u16(mut out, u16(part.path.len))
+		append_u16(mut out, 0)
+		out << part.path.bytes()
+		out << part.content
+	}
+	central_offset := u32(out.len)
+	for index, part in package.parts {
+		append_u32(mut out, 0x02014b50)
+		append_u16(mut out, 20)
+		append_u16(mut out, 20)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u32(mut out, checksums[index])
+		append_u32(mut out, u32(part.content.len))
+		append_u32(mut out, u32(part.content.len))
+		append_u16(mut out, u16(part.path.len))
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u16(mut out, 0)
+		append_u32(mut out, 0)
+		append_u32(mut out, local_offsets[index])
+		out << part.path.bytes()
+	}
+	central_size := u32(out.len) - central_offset
+	append_u32(mut out, 0x06054b50)
+	append_u16(mut out, 0)
+	append_u16(mut out, 0)
+	append_u16(mut out, u16(package.parts.len))
+	append_u16(mut out, u16(package.parts.len))
+	append_u32(mut out, central_size)
+	append_u32(mut out, central_offset)
+	append_u16(mut out, 0)
+	return out
+}
+
+fn append_u16(mut out []u8, value u16) {
+	out << u8(value & u16(0xff))
+	out << u8((value >> 8) & u16(0xff))
+}
+
+fn append_u32(mut out []u8, value u32) {
+	out << u8(value & u32(0xff))
+	out << u8((value >> 8) & u32(0xff))
+	out << u8((value >> 16) & u32(0xff))
+	out << u8((value >> 24) & u32(0xff))
+}
+
+fn crc32(data []u8) u32 {
+	mut crc := u32(0xffffffff)
+	for byte in data {
+		crc ^= u32(byte)
+		for _ in 0 .. 8 {
+			if (crc & 1) != 0 {
+				crc = (crc >> 1) ^ u32(0xedb88320)
+			} else {
+				crc >>= 1
+			}
+		}
+	}
+	return crc ^ u32(0xffffffff)
+}

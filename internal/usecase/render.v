@@ -5,9 +5,11 @@ import internal.repository
 import internal.usecase.v1.engine
 import internal.entity.request
 import internal.entity.response
+import internal.entity.model.pptx
 
 pub interface RenderUsecase {
 	render_svgs_from(input request.RenderInput) ![]response.RenderedSVG
+	render_pptx_from(input request.RenderInput) !response.RenderedPPTX
 	validate_from(source string, theme string, base_dir string) !
 }
 
@@ -15,14 +17,16 @@ struct RENDER_USECASE {
 	config config.Configuration
 	engine engine.Engine
 	svg    repository.SVGRenderer
+	pptx   repository.PPTXRenderer
 }
 
 pub fn init_render_usecase(cfg config.Configuration, diagram_engine engine.Engine,
-	svg repository.SVGRenderer) RenderUsecase {
+	svg repository.SVGRenderer, pptx_renderer repository.PPTXRenderer) RenderUsecase {
 	return RENDER_USECASE{
 		config: cfg
 		engine: diagram_engine
 		svg:    svg
+		pptx:   pptx_renderer
 	}
 }
 
@@ -42,7 +46,7 @@ pub fn (rcvr RENDER_USECASE) render_svgs_from(input request.RenderInput) ![]resp
 		combined := rcvr.engine.combine_plans(plans)!
 		artifacts := [
 			response.RenderedSVG{
-				content: rcvr.svg.render_svg(combined)!
+				content: rcvr.svg.render_svg(combined)!.xml
 			},
 		]
 		logger.debug('IURRSF0003', 'combined ${plans.len} frame(s)')
@@ -53,11 +57,44 @@ pub fn (rcvr RENDER_USECASE) render_svgs_from(input request.RenderInput) ![]resp
 		logger.debug('IURRSF0004', plan.id)
 		artifacts << response.RenderedSVG{
 			frame_id: plan.id
-			content:  rcvr.svg.render_svg(plan)!
+			content:  rcvr.svg.render_svg(plan)!.xml
 		}
 	}
 	logger.debug('IURRSF0005', '${artifacts.len} frame(s)')
 	return artifacts
+}
+
+pub fn (rcvr RENDER_USECASE) render_pptx_from(input request.RenderInput) !response.RenderedPPTX {
+	logger := rcvr.config.logger()
+	logger.debug('IURPF0001', 'theme=${input.theme}')
+	if input.combine_frames {
+		return error('--combine-frames is only supported with --format svg')
+	}
+	document := rcvr.engine.parse_document(input.source)!
+	plans := rcvr.engine.build_plans_from(request.RenderInput{
+		document:       document
+		theme:          input.theme
+		base_dir:       input.base_dir
+		debug:          input.debug
+		debug_override: input.debug_override
+	})!
+	mut slides := []pptx.Slide{cap: plans.len}
+	for plan in plans {
+		slides << pptx.Slide{
+			image: pptx.Image{
+				frame_id: plan.id
+				document: rcvr.svg.render_svg(plan)!
+				width:    plan.width
+				height:   plan.height
+			}
+		}
+	}
+	logger.debug('IURPF0002', 'slides=${slides.len}')
+	return response.RenderedPPTX{
+		content: rcvr.pptx.render_pptx(pptx.Presentation{
+			slides: slides
+		})!
+	}
 }
 
 pub fn (rcvr RENDER_USECASE) validate_from(source string, theme string, base_dir string) ! {

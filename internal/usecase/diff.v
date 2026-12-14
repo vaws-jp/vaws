@@ -50,8 +50,8 @@ pub fn (rcvr DIFF_USECASE) diff_svg_from(input request.DiffInput) !response.Diff
 	logger.debug('IUDDSF0002', 'removed=${before_plan.ops.len} added=${after_plan.ops.len}')
 	logger.debug('IUDDSF0003')
 	return response.DiffImages{
-		removed_svg: rcvr.svg.render_svg(before_plan)!
-		added_svg:   rcvr.svg.render_svg(after_plan)!
+		removed_svg: rcvr.svg.render_svg(before_plan)!.xml
+		added_svg:   rcvr.svg.render_svg(after_plan)!.xml
 	}
 }
 
