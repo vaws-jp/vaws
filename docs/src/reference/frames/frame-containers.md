@@ -3,10 +3,11 @@
 ## Page Frame
 
 Documents place identified page frames inside
-`<vaws version="1"><frames>`. Page-frame outlines are not drawn; the geometry
-remains the physical page and crop boundary.
-Default SVG artifacts crop exactly to that rectangle; PPTX uses it as the
-logical slide content boundary.
+`<vaws version="1"><frames>`. Page-frame outlines are not drawn. Without fixed
+paper, SVG artifacts crop exactly to the logical frame and PPTX uses it as the
+logical slide content boundary. With fixed paper, the output crops to the paper
+and the independently sized frame is translated to its aligned position within
+that paper.
 
 {{#tabs name="frames-root"}}
 {{#tab name="Preview"}}

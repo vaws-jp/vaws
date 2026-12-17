@@ -9,17 +9,35 @@ import internal.repository.common as shared
 
 const pptx_svg_data_uri_prefix = 'data:image/svg+xml;base64,'
 
-fn presentation_from_plans(plans []diagram_model.Plan, settings config.Settings) pptx_model.Presentation {
+fn presentation_from_plans(plans []diagram_model.Plan, settings config.Settings) !pptx_model.Presentation {
+	slide_width, slide_height, fixed_paper_size := presentation_slide_size(plans)!
 	mut slides := []pptx_model.Slide{cap: plans.len}
 	for plan in plans {
-		slides << slide_from_plan(plan, settings)
+		slides << slide_from_plan(plan, settings, slide_width, slide_height)
 	}
 	return pptx_model.Presentation{
-		slides: slides
+		slides:           slides
+		slide_width_emu:  slide_width
+		slide_height_emu: slide_height
+		fixed_paper_size: fixed_paper_size
 	}
 }
 
-fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model.Slide {
+fn presentation_slide_size(plans []diagram_model.Plan) !(u32, u32, bool) {
+	paper_plans := plans.filter(it.paper_size != '')
+	if paper_plans.len == 0 {
+		return pptx_slide_width_emu, pptx_slide_height_emu, false
+	}
+	first := paper_plans[0]
+	for plan in plans {
+		if plan.paper_size == '' || plan.width != first.width || plan.height != first.height {
+			return error('all frames must use the same paper size and orientation for PPTX output')
+		}
+	}
+	return u32(math.round(first.width * pptx_emu_per_svg_pixel)), u32(math.round(first.height * pptx_emu_per_svg_pixel)), true
+}
+
+fn slide_from_plan(plan diagram_model.Plan, settings config.Settings, canvas_width_emu u32, canvas_height_emu u32) pptx_model.Slide {
 	mut shapes := []pptx_model.Shape{}
 	if plan.layers.len == 0 {
 		ops := shared.ordered_draw_operations(plan.ops)
@@ -58,11 +76,13 @@ fn slide_from_plan(plan diagram_model.Plan, settings config.Settings) pptx_model
 		append_group_headers_for_operations(mut shapes, unlayered, 1, settings)
 	}
 	return pptx_model.Slide{
-		frame_id:   plan.id
-		width:      plan.width
-		height:     plan.height
-		background: plan.background
-		shapes:     shapes
+		frame_id:          plan.id
+		width:             plan.width
+		height:            plan.height
+		canvas_width_emu:  canvas_width_emu
+		canvas_height_emu: canvas_height_emu
+		background:        plan.background
+		shapes:            shapes
 	}
 }
 

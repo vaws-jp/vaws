@@ -35,7 +35,9 @@ Important rules:
   `internal/config`. The file is read from the current working directory; the
   embedded copy is used when it is absent. `default_arrowhead_size` accepts
   `s`, `m`, or `l` for SVG and PPTX output.
-- Layout coordinates use pixels.
+- Layout coordinates use pixels. Frame `width` and `height` are independent of
+  the optional fixed output paper. See [Frame](layout.md#frame) for paper
+  placement, fit validation, XML-only alignment, and CLI overrides.
 - An identified child frame is one SVG artifact by default.
   `--combine-frames` combines frames into one canvas.
 - Set `debug="true"` on a `<frame>` to show anchor bounds and allocated/free
@@ -52,7 +54,9 @@ Important rules:
 - Positive `x` extends right and positive `y` extends down.
 - `vaws render <input.xml> --format svg|pptx` selects the output file type.
   SVG remains the default. PPTX exports one slide per identified frame;
-  `--combine-frames` applies to SVG output only.
+  `--combine-frames` applies to SVG output only. When fixed paper is selected,
+  PPTX uses that physical slide size, so every frame in one presentation must
+  use the same paper size and orientation.
 - PPTX uses an OOXML PresentationML package (ECMA-376 / ISO/IEC 29500) and
   represents diagram boxes, lines, and labels as editable DrawingML shapes.
   AWS service and group icon artwork remains embedded SVG pictures, using the

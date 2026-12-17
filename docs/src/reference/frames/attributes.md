@@ -4,9 +4,11 @@
 
 | Target | Attribute | Description |
 |---|---|---|
-| page `<frame>` | `paper-size` | `A0`–`A6`, `Letter`, `Legal`, `Tabloid`, `Executive`, or `Widescreen`; derives canvas dimensions at 96 SVG pixels per inch |
-| page `<frame>` | `orientation` | `portrait` or `landscape`; defaults to landscape when page attributes are set |
-| page `<frame>` | `width`, `height` | Canvas size in layout pixels; each explicit dimension overrides the paper-derived value |
+| page `<frame>` | `paper-size` | Fixed output paper: `A0`–`A6`, `Letter`, `Legal`, `Tabloid`, `Executive`, or `Widescreen`, converted at 96 SVG pixels per inch |
+| page `<frame>` | `orientation` | Paper orientation: `portrait` or `landscape`; defaults to landscape when paper attributes are used |
+| page `<frame>` | `width`, `height` | Logical frame size in layout pixels, independent of the paper; the frame must fit within the paper |
+| page `<frame>` | `horizontal-align` | Placement within the paper: `left`, `center` (default), or `right`; XML only |
+| page `<frame>` | `vertical-align` | Placement within the paper: `top`, `middle` (default), or `bottom`; XML only |
 | page `<frame>` | `debug="true"` | Shows connection-point markers and invisible anchor bounds for inspecting endpoint allocation |
 | page `<stack>` | (none) | Wraps exactly one group to add three offset, filled frames; configure the inner group |
 | page `<frame>` | `margin`, `margin-*` | Inset diagram content without shrinking the paper frame |

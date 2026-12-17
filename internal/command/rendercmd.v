@@ -36,6 +36,26 @@ fn render_flags() []cli.Flag {
 			description: 'Color theme (light or dark).'
 		},
 		cli.Flag{
+			flag:        .string
+			name:        'paper-size'
+			description: 'Output paper size; overrides XML.'
+		},
+		cli.Flag{
+			flag:        .string
+			name:        'orientation'
+			description: 'Paper orientation (portrait or landscape); overrides XML.'
+		},
+		cli.Flag{
+			flag:        .string
+			name:        'width'
+			description: 'Frame width in layout pixels; overrides XML.'
+		},
+		cli.Flag{
+			flag:        .string
+			name:        'height'
+			description: 'Frame height in layout pixels; overrides XML.'
+		},
+		cli.Flag{
 			flag:        .bool
 			name:        'combine-frames'
 			description: 'Combine frames into one SVG.'

@@ -177,6 +177,12 @@ erDiagram
         string theme
         f64 width
         f64 height
+        f64 frame_x
+        f64 frame_y
+        f64 frame_width
+        f64 frame_height
+        string paper_size
+        string orientation
     }
     DRAW_LAYER {
         Identity identity
@@ -280,3 +286,10 @@ ZIP container. Native slide shapes are projected from the shared
 `layer_id`; the SVG renderer groups operations by that ID and applies the
 metadata from `Plan.layers`. Layer operations are not duplicated in the
 `DrawLayer` model.
+
+`Plan.width` and `Plan.height` are the output canvas dimensions. When fixed
+paper is selected, `frame_width` and `frame_height` retain the independent
+logical frame dimensions, while `frame_x` and `frame_y` record its placement.
+The operations already contain those translated paper coordinates. PPTX uses
+`paper_size` and `orientation` to select a presentation-wide physical slide
+size; without fixed paper it retains the widescreen projection.

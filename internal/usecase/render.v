@@ -40,6 +40,10 @@ pub fn (rcvr RENDER_USECASE) render_svgs_from(input request.RenderInput) ![]resp
 		base_dir:       input.base_dir
 		debug:          input.debug
 		debug_override: input.debug_override
+		paper_size:     input.paper_size
+		orientation:    input.orientation
+		width:          input.width
+		height:         input.height
 	})!
 	if input.combine_frames {
 		logger.debug('IURRSF0002', 'combining ${plans.len} frame(s)')
@@ -77,6 +81,10 @@ pub fn (rcvr RENDER_USECASE) render_pptx_from(input request.RenderInput) !respon
 		base_dir:       input.base_dir
 		debug:          input.debug
 		debug_override: input.debug_override
+		paper_size:     input.paper_size
+		orientation:    input.orientation
+		width:          input.width
+		height:         input.height
 	})!
 	logger.debug('IURPF0002', 'slides=${plans.len}')
 	return response.RenderedPPTX{

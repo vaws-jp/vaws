@@ -14,7 +14,7 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	settings := cfg.settings()
 	logger.info('ICRER0001', cmd.args.join(' '))
 	mut parser := init_flag_parser(cmd.args, 'vaws render', 'Render an XML diagram to SVG or PPTX.',
-		'<input.xml> [--format svg|pptx] [-o output] [--theme light|dark] [--combine-frames] [--debug|--no-debug]')
+		'<input.xml> [--format svg|pptx] [-o output] [--theme light|dark] [--paper-size size] [--orientation portrait|landscape] [--width pixels] [--height pixels] [--combine-frames] [--debug|--no-debug]')
 	parser.limit_free_args_to_exactly(1)!
 	format := parser.string('format', 0, settings.default_output_format, 'Output format.',
 		flag.FlagConfig{})
@@ -27,6 +27,14 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 	output := parser.string('output', `o`, output_default, 'Output path.',
 		flag.FlagConfig{})
 	theme := parser.string('theme', 0, settings.default_theme_name, 'Color theme.', flag.FlagConfig{})
+	paper_size := parser.string('paper-size', 0, '', 'Output paper size; overrides XML.',
+		flag.FlagConfig{})
+	orientation := parser.string('orientation', 0, '', 'Paper orientation; overrides XML.',
+		flag.FlagConfig{})
+	width := parser.string('width', 0, '', 'Frame width in layout pixels; overrides XML.',
+		flag.FlagConfig{})
+	height := parser.string('height', 0, '', 'Frame height in layout pixels; overrides XML.',
+		flag.FlagConfig{})
 	combine_frames := parser.bool('combine-frames', 0, false, 'Combine frames into one SVG.',
 		flag.FlagConfig{})
 	debug := parser.bool('debug', 0, false, 'Show connection point debug overlays.',
@@ -53,6 +61,10 @@ fn execute_render(cmd cli.Command, cfg config.Configuration) ! {
 		theme:          theme.to_lower_ascii()
 		debug:          debug
 		debug_override: debug || no_debug
+		paper_size:     paper_size
+		orientation:    orientation
+		width:          width
+		height:         height
 	})!
 	for path in paths {
 		if path != '-' {

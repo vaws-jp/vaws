@@ -14,4 +14,8 @@ pub:
 	combine_frames bool
 	debug          bool
 	debug_override bool
+	paper_size     string
+	orientation    string
+	width          string
+	height         string
 }

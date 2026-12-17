@@ -45,7 +45,7 @@ fn test_frame_metadata_band_and_group_header_have_clearance() {
 	assert groups[0].y + groups[0].height <= plans[0].height
 }
 
-fn test_paper_size_sets_landscape_canvas_dimensions_by_default() {
+fn test_paper_size_keeps_frame_dimensions_and_centers_frame_by_default() {
 	doc := engine_for_tests().parse_document('<frame paper-size="A4"/>') or {
 		assert false, err.msg()
 		return
@@ -54,37 +54,17 @@ fn test_paper_size_sets_landscape_canvas_dimensions_by_default() {
 		assert false, err.msg()
 		return
 	}
-	assert plans[0].width == 297.0 * 96.0 / 25.4
-	assert plans[0].height == 210.0 * 96.0 / 25.4
+	paper_width := 297.0 * 96.0 / 25.4
+	paper_height := 210.0 * 96.0 / 25.4
+	assert plans[0].width == paper_width
+	assert plans[0].height == paper_height
+	assert plans[0].frame_width == 960
+	assert plans[0].frame_height == 540
+	assert plans[0].frame_x == (paper_width - 960) / 2
+	assert plans[0].frame_y == (paper_height - 540) / 2
 }
 
-fn test_paper_size_orientation_selects_portrait_canvas() {
-	doc := engine_for_tests().parse_document('<frame paper-size="A4" orientation="portrait"/>') or {
-		assert false, err.msg()
-		return
-	}
-	plans := engine_for_tests().build_plans(doc, 'light') or {
-		assert false, err.msg()
-		return
-	}
-	assert plans[0].width == 210.0 * 96.0 / 25.4
-	assert plans[0].height == 297.0 * 96.0 / 25.4
-}
-
-fn test_orientation_without_paper_size_uses_a4() {
-	doc := engine_for_tests().parse_document('<frame orientation="portrait"/>') or {
-		assert false, err.msg()
-		return
-	}
-	plans := engine_for_tests().build_plans(doc, 'light') or {
-		assert false, err.msg()
-		return
-	}
-	assert plans[0].width == 210.0 * 96.0 / 25.4
-	assert plans[0].height == 297.0 * 96.0 / 25.4
-}
-
-fn test_explicit_canvas_dimensions_override_paper_size_dimensions() {
+fn test_paper_size_orientation_selects_portrait_paper_without_changing_frame() {
 	doc := engine_for_tests().parse_document('<frame paper-size="A4" orientation="portrait" width="640" height="360"/>') or {
 		assert false, err.msg()
 		return
@@ -93,8 +73,120 @@ fn test_explicit_canvas_dimensions_override_paper_size_dimensions() {
 		assert false, err.msg()
 		return
 	}
-	assert plans[0].width == 640
-	assert plans[0].height == 360
+	assert plans[0].width == 210.0 * 96.0 / 25.4
+	assert plans[0].height == 297.0 * 96.0 / 25.4
+	assert plans[0].frame_width == 640
+	assert plans[0].frame_height == 360
+}
+
+fn test_orientation_without_paper_size_uses_a4() {
+	doc := engine_for_tests().parse_document('<frame orientation="portrait" width="640" height="360"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 210.0 * 96.0 / 25.4
+	assert plans[0].height == 297.0 * 96.0 / 25.4
+	assert plans[0].paper_size == 'a4'
+}
+
+fn test_paper_alignment_supports_left_top_center_middle_and_right_bottom() {
+	cases := [
+		['left', 'top', '0', '0'],
+		['center', 'middle', '0.5', '0.5'],
+		['right', 'bottom', '1', '1'],
+	]
+	for values in cases {
+		doc := engine_for_tests().parse_document('<frame paper-size="A4" width="640" height="360" horizontal-align="${values[0]}" vertical-align="${values[1]}"><rectangle id="body"/></frame>') or {
+			assert false, err.msg()
+			return
+		}
+		plans := engine_for_tests().build_plans(doc, 'light') or {
+			assert false, err.msg()
+			return
+		}
+		plan := plans[0]
+		expected_x := (297.0 * 96.0 / 25.4 - 640) * values[2].f64()
+		expected_y := (210.0 * 96.0 / 25.4 - 360) * values[3].f64()
+		assert plan.frame_x == expected_x
+		assert plan.frame_y == expected_y
+		assert plan.ops[0].x == expected_x + 24
+		assert plan.ops[0].y == expected_y + 24
+	}
+}
+
+fn test_paper_placement_shifts_connection_endpoints_and_route_points() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A4" width="640" height="360" horizontal-align="right" vertical-align="bottom"><rectangle id="source"/><rectangle id="target"/><connection src="source" dst="target"/></frame>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	plan := plans[0]
+	line := plan.ops.filter(it.kind == 'line')[0]
+	assert line.x >= plan.frame_x
+	assert line.y >= plan.frame_y
+	assert line.x2 >= plan.frame_x
+	assert line.y2 >= plan.frame_y
+	assert line.points.len >= 2
+	for point in line.points {
+		assert point.x >= plan.frame_x
+		assert point.y >= plan.frame_y
+	}
+}
+
+fn test_render_options_override_xml_paper_orientation_and_frame_dimensions() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A5" orientation="portrait" width="100" height="200"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans_from(request.RenderInput{
+		document:    doc
+		theme:       'light'
+		paper_size:  'A3'
+		orientation: 'landscape'
+		width:       '640'
+		height:      '360'
+	}) or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 420.0 * 96.0 / 25.4
+	assert plans[0].height == 297.0 * 96.0 / 25.4
+	assert plans[0].frame_width == 640
+	assert plans[0].frame_height == 360
+}
+
+fn test_frame_exactly_matching_paper_is_valid() {
+	doc := engine_for_tests().parse_document('<frame paper-size="Widescreen"/>') or {
+		assert false, err.msg()
+		return
+	}
+	plans := engine_for_tests().build_plans(doc, 'light') or {
+		assert false, err.msg()
+		return
+	}
+	assert plans[0].width == 960
+	assert plans[0].height == 540
+	assert plans[0].frame_x == 0
+	assert plans[0].frame_y == 0
+}
+
+fn test_reject_frame_that_does_not_fit_paper() {
+	doc := engine_for_tests().parse_document('<frame paper-size="A4" orientation="portrait" width="960" height="540"/>') or {
+		assert false, err.msg()
+		return
+	}
+	engine_for_tests().build_plans(doc, 'light') or {
+		assert err.msg().contains('do not fit')
+		return
+	}
+	assert false, 'expected an oversized frame to fail'
 }
 
 fn test_reject_unknown_frame_paper_size() {
@@ -119,6 +211,20 @@ fn test_reject_unknown_frame_orientation() {
 		return
 	}
 	assert false, 'expected unsupported orientation to fail'
+}
+
+fn test_reject_unknown_frame_paper_alignment() {
+	for attribute in ['horizontal-align="justify"', 'vertical-align="center"'] {
+		doc := engine_for_tests().parse_document('<frame paper-size="A4" width="640" height="360" ${attribute}/>') or {
+			assert false, err.msg()
+			return
+		}
+		engine_for_tests().build_plans(doc, 'light') or {
+			assert err.msg().contains('align must be')
+			continue
+		}
+		assert false, 'expected unsupported paper alignment to fail'
+	}
 }
 
 fn test_stack_wrapper_insets_content_and_preserves_explicit_fill() {

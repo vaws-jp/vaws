@@ -16,10 +16,12 @@ expansion. Markdown inherits the SVG projection it embeds.
 |---|---|---|
 | `version` | `1` | On `<vaws>`, selects DSL V1 or V2. On `<frame>`, a non-empty value is the visible page revision |
 | `title` |  | Page title shown in the frame metadata band |
-| `width` | `960` | Frame width in pixels; overrides the paper-derived width |
-| `height` | `540` | Frame height in pixels; overrides the paper-derived height |
-| `paper-size` | A4 when page attributes are used | `A0`–`A6`, `Letter`, `Legal`, `Tabloid`, `Executive`, or `Widescreen`; derives missing canvas dimensions at 96 SVG pixels per inch |
-| `orientation` | `landscape` when page attributes are used | `portrait` or `landscape` |
+| `width` | `960` | Logical frame width in pixels; independent of the paper size |
+| `height` | `540` | Logical frame height in pixels; independent of the paper size |
+| `paper-size` | A4 when paper attributes are used | Fixed output paper: `A0`–`A6`, `Letter`, `Legal`, `Tabloid`, `Executive`, or `Widescreen`, converted at 96 SVG pixels per inch |
+| `orientation` | `landscape` when paper attributes are used | Paper orientation: `portrait` or `landscape` |
+| `horizontal-align` | `center` | Frame placement within the paper: `left`, `center`, or `right`; XML only |
+| `vertical-align` | `middle` | Frame placement within the paper: `top`, `middle`, or `bottom`; XML only |
 | `class` |  | Vuetify-style spacing class |
 | `layout` | vertical | Use `horizontal` for side-by-side children |
 | `gap` | `16` | Gap between child elements |
@@ -28,17 +30,46 @@ expansion. Markdown inherits the SVG projection it embeds.
 | `content-width`, `content-height` |  | Override usable content size |
 | `align` |  | `top|middle|bottom` plus `left|center|right`; item grids additionally support `spread` |
 
-With neither `paper-size` nor `orientation`, frames retain the legacy `960 × 540`
-canvas. Setting either page attribute uses the selected paper's standard
-dimensions, with landscape as the default orientation; if only `orientation`
-is set, the paper defaults to A4. Explicit `width` and `height` independently
-override the corresponding paper-derived canvas dimensions. Paper names are
+Paper size and frame size are independent. With no `paper-size`, `orientation`,
+`horizontal-align`, or `vertical-align`, the output canvas is the logical frame
+and retains the legacy `960 × 540` default. Setting any paper attribute selects
+a fixed output paper, defaulting to A4 landscape. Paper names are
 case-insensitive.
 
+The frame keeps its configured `width` and `height`; it is not resized to fill
+the paper. After frame-local layout and connection routing, all drawing
+operations are translated to the selected position within the paper. The
+horizontal and vertical alignment attributes apply only to this placement and
+have no command-line equivalents.
+
+The frame must fit within the selected paper in both dimensions. Rendering and
+`vaws validate` fail when either dimension exceeds the paper; output is never
+silently scaled or clipped to make it fit.
+
 ```xml
-<frame id="portrait-page" paper-size="A4" orientation="portrait">
+<frame
+  id="lower-right-page"
+  paper-size="A4"
+  orientation="landscape"
+  width="960"
+  height="540"
+  horizontal-align="right"
+  vertical-align="bottom"
+>
   ...
 </frame>
+```
+
+The render command can override the XML paper size, orientation, frame width,
+and frame height. A command-line value applies to every frame in the input and
+takes precedence over the corresponding XML attribute.
+
+```sh
+vaws render input.xml \
+  --paper-size A3 \
+  --orientation landscape \
+  --width 1200 \
+  --height 800
 ```
 
 ## Stacked groups

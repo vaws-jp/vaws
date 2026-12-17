@@ -21,6 +21,9 @@ A declarative Diagram-as-Code engine written in V, with AWS architecture support
   segments are editable DrawingML shapes; AWS icon artwork remains SVG pictures.
 - Inspect anchor allocation with `debug="true"` on a frame or `vaws render --debug`;
   use `--no-debug` to override a frame's debug attribute.
+- Place an independently sized frame on fixed paper with XML `paper-size`,
+  `orientation`, `horizontal-align`, and `vertical-align`. The render CLI also
+  accepts `--paper-size`, `--orientation`, `--width`, and `--height` overrides.
 
 ## npm installation
 

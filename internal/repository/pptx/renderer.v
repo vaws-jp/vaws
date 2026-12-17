@@ -10,6 +10,7 @@ import internal.entity.model.pptx as pptx_model
 
 const pptx_slide_width_emu = u32(12192000)
 const pptx_slide_height_emu = u32(6858000)
+const pptx_emu_per_svg_pixel = 9525.0
 const pptx_fallback_png_base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/WioAAAAASUVORK5CYII='
 
 pub interface PPTXRenderer {
@@ -33,7 +34,7 @@ pub fn (rcvr PPTX_RENDERER) render_pptx(plans []diagram_model.Plan) ![]u8 {
 		return error('PPTX presentation must contain at least one slide')
 	}
 	settings := rcvr.config.settings()
-	presentation := presentation_from_plans(plans, settings)
+	presentation := presentation_from_plans(plans, settings)!
 	package := build_pptx_package(presentation, settings)!
 	logger.debug('IRPRRP0002', 'slides=${plans.len} parts=${package.parts.len}')
 	return zip_package(package)
@@ -45,7 +46,7 @@ fn build_pptx_package(presentation pptx_model.Presentation, settings config.Sett
 	}
 	add_package_part(mut package, '[Content_Types].xml', content_types_xml(presentation.slides.len))
 	add_package_part(mut package, '_rels/.rels', root_relationships_xml())
-	add_package_part(mut package, 'ppt/presentation.xml', presentation_xml(presentation.slides.len))
+	add_package_part(mut package, 'ppt/presentation.xml', presentation_xml(presentation))
 	add_package_part(mut package, 'ppt/_rels/presentation.xml.rels',
 		presentation_relationships_xml(presentation.slides.len))
 	add_package_part(mut package, 'ppt/slideMasters/slideMaster1.xml', slide_master_xml())
@@ -114,17 +115,18 @@ fn root_relationships_xml() string {
 	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'
 }
 
-fn presentation_xml(slide_count int) string {
+fn presentation_xml(presentation pptx_model.Presentation) string {
 	mut out := strings.new_builder(1024)
 	out.write_string('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
 	out.write_string('<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">')
 	out.write_string('<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>')
 	out.write_string('<p:sldIdLst>')
-	for index in 0 .. slide_count {
+	for index in 0 .. presentation.slides.len {
 		out.write_string('<p:sldId id="${256 + index}" r:id="rId${index + 2}"/>')
 	}
 	out.write_string('</p:sldIdLst>')
-	out.write_string('<p:sldSz cx="${pptx_slide_width_emu}" cy="${pptx_slide_height_emu}" type="screen16x9"/>')
+	size_type := if presentation.fixed_paper_size { 'custom' } else { 'screen16x9' }
+	out.write_string('<p:sldSz cx="${presentation.slide_width_emu}" cy="${presentation.slide_height_emu}" type="${size_type}"/>')
 	out.write_string('<p:notesSz cx="6858000" cy="9144000"/>')
 	out.write_string('</p:presentation>')
 	return out.str()
@@ -240,17 +242,25 @@ fn slide_scale(slide pptx_model.Slide) f64 {
 	if slide.width <= 0 || slide.height <= 0 {
 		return 1
 	}
-	width_scale := f64(pptx_slide_width_emu) / slide.width
-	height_scale := f64(pptx_slide_height_emu) / slide.height
+	width_scale := f64(slide_canvas_width_emu(slide)) / slide.width
+	height_scale := f64(slide_canvas_height_emu(slide)) / slide.height
 	return math.min(width_scale, height_scale)
 }
 
 fn slide_offset_x(slide pptx_model.Slide) f64 {
-	return (f64(pptx_slide_width_emu) - slide.width * slide_scale(slide)) / 2
+	return (f64(slide_canvas_width_emu(slide)) - slide.width * slide_scale(slide)) / 2
 }
 
 fn slide_offset_y(slide pptx_model.Slide) f64 {
-	return (f64(pptx_slide_height_emu) - slide.height * slide_scale(slide)) / 2
+	return (f64(slide_canvas_height_emu(slide)) - slide.height * slide_scale(slide)) / 2
+}
+
+fn slide_canvas_width_emu(slide pptx_model.Slide) u32 {
+	return if slide.canvas_width_emu > 0 { slide.canvas_width_emu } else { pptx_slide_width_emu }
+}
+
+fn slide_canvas_height_emu(slide pptx_model.Slide) u32 {
+	return if slide.canvas_height_emu > 0 { slide.canvas_height_emu } else { pptx_slide_height_emu }
 }
 
 fn slide_x_emu(x f64, slide pptx_model.Slide) string {

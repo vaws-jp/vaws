@@ -27,14 +27,27 @@ fn (rcvr V1_ENGINE) build_plans_from_config(input request.RenderInput) ![]common
 		logger.warn('IUVELBPFC0003', 'document contains no frame')
 		return error('document does not contain a <frame>')
 	}
-	if input.debug_override {
-		for index in 0 .. frames.len {
-			mut frame := frames[index]
-			mut attrs := frame.attrs.clone()
-			attrs['debug'] = if input.debug { 'true' } else { 'false' }
-			frame.attrs = attrs
-			frames[index] = frame
+	overrides := {
+		'debug':       if input.debug_override {
+			if input.debug { 'true' } else { 'false' }
+		} else {
+			''
 		}
+		'paper-size':  input.paper_size
+		'orientation': input.orientation
+		'width':       input.width
+		'height':      input.height
+	}
+	for index in 0 .. frames.len {
+		mut frame := frames[index]
+		mut attrs := frame.attrs.clone()
+		for name, value in overrides {
+			if value != '' {
+				attrs[name] = value
+			}
+		}
+		frame.attrs = attrs
+		frames[index] = frame
 	}
 	logger.debug('IUVELBPFC0004', '${frames.len}')
 	catalog := config.asset_catalog_with_config(cfg)
@@ -68,10 +81,12 @@ fn combine_plans_with_logger(plans []common.Plan, logger global.LoggerInterface,
 	}
 	width, height := combined_plan_size(plans, settings)
 	mut combined := common.Plan{
-		theme:      plans[0].theme
-		width:      width
-		height:     height
-		background: plans[0].background
+		theme:        plans[0].theme
+		width:        width
+		height:       height
+		frame_width:  width
+		frame_height: height
+		background:   plans[0].background
 	}
 	mut offset_y := 0.0
 	for index, plan in plans {
@@ -99,16 +114,31 @@ fn append_shifted_plan_ops(plan common.Plan, offset_y f64, frame_index int, mut 
 		combined.layers << combined_layer
 	}
 	for op in plan.ops {
-		mut shifted := op
-		shifted.y += offset_y
-		if shifted.kind == 'line' {
-			shifted.y2 += offset_y
-		}
+		mut shifted := shifted_draw_op(op, 0, offset_y)
 		if op.layer_id != '' || op.kind != 'metadata_tag' {
 			shifted.layer_id = '${prefix}-${if op.layer_id != '' { op.layer_id } else { 'default' }}'
 		}
 		combined.ops << shifted
 	}
+}
+
+fn shifted_draw_op(op common.DrawOp, offset_x f64, offset_y f64) common.DrawOp {
+	mut shifted := op
+	shifted.x += offset_x
+	shifted.y += offset_y
+	if shifted.kind == 'line' {
+		shifted.x2 += offset_x
+		shifted.y2 += offset_y
+	}
+	mut points := []common.Point{cap: op.points.len}
+	for point in op.points {
+		points << common.Point{
+			x: point.x + offset_x
+			y: point.y + offset_y
+		}
+	}
+	shifted.points = points
+	return shifted
 }
 
 fn collect_frames(node ast.Node, mut frames []ast.Node) {
@@ -170,6 +200,7 @@ fn build_frame_plan(input request.LayoutContext) !common.Plan {
 		}
 	}
 	layout_connections(frame, input.settings, mut plan)!
+	place_frame_on_paper(frame, mut plan)!
 	return plan
 }
 
@@ -211,9 +242,8 @@ fn normalized_frame_layers(frame ast.Node) []ast.Node {
 }
 
 fn init_frame_plan(frame ast.Node, theme string, settings config.Settings) !common.Plan {
-	default_width, default_height := frame_canvas_defaults(frame, settings)!
-	width := dimension(frame.attr('width'), default_width, 'frame width', settings)!
-	height := dimension(frame.attr('height'), default_height, 'frame height', settings)!
+	width := dimension(frame.attr('width'), settings.default_frame_width, 'frame width', settings)!
+	height := dimension(frame.attr('height'), settings.default_frame_height, 'frame height', settings)!
 	if width <= 0 || height <= 0 {
 		return error('frame width and height must be positive')
 	}

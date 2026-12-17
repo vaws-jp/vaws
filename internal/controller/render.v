@@ -58,6 +58,10 @@ pub fn (rcvr RENDER_CONTROLLER) render_file(input request.RenderInput) ![]string
 			base_dir:       os.dir(os.abs_path(input.input_path))
 			debug:          input.debug
 			debug_override: input.debug_override
+			paper_size:     input.paper_size
+			orientation:    input.orientation
+			width:          input.width
+			height:         input.height
 		})!
 		os.write_file_array(input.output_path, rendered.content)!
 		logger.debug('ICRRF0005', input.output_path)
@@ -72,6 +76,10 @@ pub fn (rcvr RENDER_CONTROLLER) render_file(input request.RenderInput) ![]string
 		base_dir:       os.dir(os.abs_path(input.input_path))
 		debug:          input.debug
 		debug_override: input.debug_override
+		paper_size:     input.paper_size
+		orientation:    input.orientation
+		width:          input.width
+		height:         input.height
 	})!
 	mut written_paths := []string{}
 	if input.output_path == '-' {

@@ -198,6 +198,43 @@ fn test_pptx_group_frames_are_behind_shapes_from_all_layers() {
 	assert tag_end_index > tag_fill_index
 }
 
+fn test_pptx_uses_fixed_physical_paper_dimensions() {
+	renderer := pptx_repository.init_pptx_renderer(config.load())
+	plan := common.Plan{
+		width:       210.0 * 96.0 / 25.4
+		height:      297.0 * 96.0 / 25.4
+		paper_size:  'a4'
+		orientation: 'portrait'
+		background:  '#FFFFFF'
+	}
+	content := renderer.render_pptx([plan]) or {
+		assert false, err.msg()
+		return
+	}
+	assert content.bytestr().contains('<p:sldSz cx="7560000" cy="10692000" type="custom"/>')
+}
+
+fn test_pptx_rejects_mixed_paper_dimensions() {
+	renderer := pptx_repository.init_pptx_renderer(config.load())
+	a4 := common.Plan{
+		width:       210.0 * 96.0 / 25.4
+		height:      297.0 * 96.0 / 25.4
+		paper_size:  'a4'
+		orientation: 'portrait'
+	}
+	a3 := common.Plan{
+		width:       297.0 * 96.0 / 25.4
+		height:      420.0 * 96.0 / 25.4
+		paper_size:  'a3'
+		orientation: 'portrait'
+	}
+	renderer.render_pptx([a4, a3]) or {
+		assert err.msg().contains('same paper size and orientation')
+		return
+	}
+	assert false, 'expected mixed paper dimensions to fail'
+}
+
 fn test_pptx_renderer_rejects_empty_presentations() {
 	renderer := pptx_repository.init_pptx_renderer(config.load())
 	renderer.render_pptx([]common.Plan{}) or {
